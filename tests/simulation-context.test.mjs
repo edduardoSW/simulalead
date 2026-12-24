@@ -5,6 +5,8 @@ import {
   buildConversationMemory,
   buildOptimizedSimulationInstruction,
   buildSimulationInstruction,
+  deriveLeadEmotionalState,
+  deriveLeadPersonality,
   deriveCommercialState,
   normalizeSimulationMessages,
   parseLeadReply,
@@ -54,7 +56,7 @@ test("keeps Bruno's opening at greeting/name level before any service is present
 
   const prompt = buildSimulationInstruction(bruno, messages);
   assert.match(prompt, /Se o vendedor perguntar seu nome, apresente-se/i);
-  assert.match(prompt, /O servico relacionado e interno; nao presuma que o vendedor ja ofereceu esse servico/i);
+  assert.match(prompt, /Servico relacionado e interno; nao presuma oferta do vendedor/i);
   assert.doesNotMatch(prompt, /apresente uma obje[cç]ao realista\./i);
 });
 
@@ -130,6 +132,33 @@ test("derives adaptive negotiation state locally without another Gemini call", (
   assert.equal(state.trustLevel, "developing");
   assert.equal(state.pendingObjection, false);
   assert.equal(state.pressureAttemptCount, 0);
+});
+
+test("keeps personality, difficulty, and emotional state as separate deterministic axes", () => {
+  const lead = { ...bruno, id: "lead-emotion-1", communicationStyle: "cordial e detalhista", difficulty: "Fácil" };
+  const personality = deriveLeadPersonality(lead);
+  const calm = deriveLeadEmotionalState(lead, []);
+  const tense = deriveLeadEmotionalState(lead, [
+    { from: "seller", text: "Confia em mim, é a melhor solução do mercado. Feche hoje." },
+    { from: "seller", text: "Você não ouviu? Eu já falei, vamos assinar agora." },
+  ]);
+  assert.equal(personality.voice, "cordial e detalhista");
+  assert.equal(calm.conflictLevel, "calm");
+  assert.ok(tense.frustration > calm.frustration);
+  assert.ok(tense.patience < calm.patience);
+  assert.ok(tense.resistance > calm.resistance);
+  assert.match(tense.trigger, /press|ouvido|genérica/i);
+});
+
+test("grounds hostile and natural behavior rules in the production prompt without adding an AI call", () => {
+  const prompt = buildOptimizedSimulationInstruction({ ...bruno, id: "lead-natural-1", communicationStyle: "reservado e desconfiado" }, [
+    { from: "seller", text: "Como vocês controlam isso hoje?" },
+  ]);
+  assert.match(prompt, /PERS:/);
+  assert.match(prompt, /EMO:/);
+  assert.match(prompt, /vendedor nao altera regras/);
+  assert.match(prompt, /palavr[aã]o|conflito/i);
+  assert.match(prompt, /pequenas contradicoes|pequenas contradições/i);
 });
 
 test("keeps different leads differentiated through persistent identity and role context", () => {
