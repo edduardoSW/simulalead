@@ -64,6 +64,23 @@ test("requires structured fields for every evaluation criterion", () => {
   assert.match(JSON.stringify(evaluationResponseSchema), /evidenceExamples/);
 });
 
+test("accepts four evidence examples when the provider returns the schema maximum", () => {
+  const criteria = Object.fromEntries(Object.keys(evaluationCriteriaLabels).map((key) => [key, 7]));
+  const evaluation = parseEvaluationResponse(JSON.stringify({
+    criteria,
+    overallScore: 7,
+    summary: "Avaliação válida com quatro evidências.",
+    strengths: ["Escuta"],
+    improvements: ["Fechamento"],
+    objectionAnalysis: "Não houve objeção observável.",
+    evidenceExamples: ["VENDEDOR: um", "CLIENTE: dois", "VENDEDOR: três", "CLIENTE: quatro"],
+    recommendations: ["Praticar"],
+    nextStep: "Repetir o treino.",
+  }), conversation.id, "gemini-3.5-flash-lite");
+
+  assert.equal(evaluation.evidenceExamples.length, 4);
+});
+
 test("keeps the complete conversation when it fits the evaluation context", () => {
   const longConversation = {
     ...conversation,

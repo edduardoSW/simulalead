@@ -72,8 +72,8 @@ const requiredText = (value: unknown, field: string) => {
   if (typeof value !== "string" || !value.trim()) throw new Error(`Invalid evaluation field: ${field}`);
   return value.trim().slice(0, 700);
 };
-const requiredList = (value: unknown, field: string) => {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 3 || value.some((item) => typeof item !== "string" || !item.trim())) {
+const requiredList = (value: unknown, field: string, maximum = 3) => {
+  if (!Array.isArray(value) || value.length < 1 || value.length > maximum || value.some((item) => typeof item !== "string" || !item.trim())) {
     throw new Error(`Invalid evaluation field: ${field}`);
   }
   return value.map((item) => (item as string).trim().slice(0, 320));
@@ -98,7 +98,7 @@ export function parseEvaluationResponse(raw: string, conversationId: string, mod
     strengths: requiredList(parsed.strengths, "strengths"),
     improvements: requiredList(parsed.improvements, "improvements"),
     objectionAnalysis: requiredText(parsed.objectionAnalysis, "objectionAnalysis"),
-    evidenceExamples: requiredList(parsed.evidenceExamples, "evidenceExamples"),
+    evidenceExamples: requiredList(parsed.evidenceExamples, "evidenceExamples", 4),
     recommendations: requiredList(parsed.recommendations, "recommendations"),
     nextStep: requiredText(parsed.nextStep, "nextStep"),
     model,

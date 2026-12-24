@@ -396,11 +396,9 @@ function LocalWorkspaceInner({ service, profile, initialSection, onLogout }: { s
       }, 55_000);
       const result = await request.json().catch(() => ({ error: "Resposta inválida da avaliação." })) as EvaluationApiResult;
       if (!request.ok || !result.evaluation) throw new Error(result.error || "Nao foi possivel gerar a avaliacao.");
-      const next = await service.load();
-      if (!next.evaluations.some((item) => item.conversationId === conversationId)) {
-        throw new Error("A avaliação não foi confirmada no histórico. Tente novamente.");
-      }
-      commitData(next);
+      const current = dataRef.current;
+      const evaluations = [result.evaluation, ...current.evaluations.filter((item) => item.conversationId !== conversationId)];
+      commitData({ ...current, evaluations });
       navigate("evaluations");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Nao foi possivel gerar a avaliacao.");
@@ -408,7 +406,7 @@ function LocalWorkspaceInner({ service, profile, initialSection, onLogout }: { s
       evaluationLocksRef.current.delete(conversationId);
       setEvaluatingConversationId("");
     }
-  }, [commitData, navigate, service]);
+  }, [commitData, navigate]);
 
   if (loading) return <LoadingScreen text="Carregando dados" />;
   if (!data.organization) return <StartupErrorScreen title="Workspace indisponivel" message={error || "Nao encontramos os dados necessarios para abrir a organizacao."} onAction={() => window.location.reload()} />;

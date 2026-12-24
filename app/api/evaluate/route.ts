@@ -14,6 +14,7 @@ type EvaluationResult = { status: number; body: { evaluation?: LocalEvaluation; 
 
 const evaluationsInFlight = new Map<string, Promise<EvaluationResult>>();
 const maxRequestBytes = 4_096;
+const totalBudgetMs = 55_000;
 
 const configuredInteger = (name: string, fallback: number, maximum: number) => {
   const value = Number(process.env[name] || "");
@@ -29,11 +30,11 @@ function quotaReason(attempt: GeminiAttempt) {
   return detail?.reason || violation?.quotaId || violation?.quotaMetric || (attempt.status === 429 ? "RATE_OR_QUOTA_EXHAUSTED" : null);
 }
 
-async function callGemini(apiKey: string, model: string, prompt: string): Promise<GeminiAttempt> {
+async function callGemini(apiKey: string, model: string, prompt: string, timeoutMs: number): Promise<GeminiAttempt> {
   return generateGeminiContent({
     apiKey,
     model,
-    timeoutMs: 16_000,
+    timeoutMs,
     body: {
       systemInstruction: { parts: [{ text: "Voce e um avaliador de treinamento comercial B2B. Responda somente com o JSON solicitado, sem markdown." }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -45,6 +46,10 @@ async function callGemini(apiKey: string, model: string, prompt: string): Promis
       },
     },
   });
+}
+
+function evaluationDiagnostic(requestId: string, operation: string, model: string, status: number, durationMs: number, category: string) {
+  console.info("[simulaLEAD] evaluation_diagnostic", { requestId, operation, model, providerStatus: status, durationMs, category });
 }
 
 async function recordUsage(userId: string, conversationId: string, requestId: string, model: string, attempt: GeminiAttempt) {
@@ -68,6 +73,8 @@ async function recordUsage(userId: string, conversationId: string, requestId: st
 }
 
 async function evaluate(userId: string, organizationId: string, client: ReturnType<typeof createAuthenticatedSupabase>, conversationId: string, requestId: string): Promise<EvaluationResult> {
+  const startedAt = Date.now();
+  const deadline = startedAt + totalBudgetMs;
   const [{ data: simulation, error: simulationError }, { data: workspace, error: workspaceError }] = await Promise.all([
     client.from("user_simulations").select("payload").eq("organization_id", organizationId).eq("seller_id", userId).eq("conversation_id", conversationId).maybeSingle(),
     client.from("workspace_states").select("payload").eq("organization_id", organizationId).maybeSingle(),
@@ -110,9 +117,12 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
   const prompt = buildEvaluationPrompt(conversation, account, product);
   let attempt: GeminiAttempt | undefined;
   for (let attemptNumber = 0; attemptNumber < 3; attemptNumber += 1) {
-    attempt = await callGemini(apiKey, model, prompt);
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 1_000) return { status: 504, body: { error: "A avaliação excedeu o orçamento total de tempo. Tente novamente." } };
+    attempt = await callGemini(apiKey, model, prompt, Math.min(16_000, remainingMs - 500));
+    evaluationDiagnostic(requestId, "generate_evaluation", model, attempt.status, attempt.durationMs, attempt.ok ? "provider_success" : attempt.timedOut ? "timeout" : attempt.status === 401 ? "credential_rejected" : attempt.status === 403 ? "permission_denied" : attempt.status === 404 ? "model_unavailable" : attempt.status === 429 ? "rate_or_quota_limit" : "provider_failure");
     await recordUsage(userId, conversationId, attemptNumber ? `${requestId}:retry${attemptNumber}` : requestId, model, attempt);
-    if (attempt.ok || ![500, 502, 503, 504].includes(attempt.status)) break;
+    if (attempt.ok || ![500, 502, 503, 504].includes(attempt.status) || deadline - Date.now() <= 1_000) break;
   }
   if (!attempt) return { status: 503, body: { error: "Não foi possível iniciar a avaliação. Tente novamente." } };
   if (!attempt.ok) return classifyEvaluationProviderFailure({
@@ -121,6 +131,11 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
     retryAfterSeconds: attempt.retryAfterSeconds,
     quotaReason: quotaReason(attempt),
   }, model);
+  const finishReason = attempt.data?.candidates?.[0]?.finishReason || "";
+  if (finishReason && finishReason !== "STOP") {
+    evaluationDiagnostic(requestId, "parse_evaluation", model, attempt.status, Date.now() - startedAt, finishReason === "MAX_TOKENS" ? "truncated_output" : "incomplete_output");
+    return { status: 502, body: { error: "A avaliação retornou uma resposta incompleta. Tente novamente." } };
+  }
   const raw = attempt.data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim() || "";
   try {
     const evaluation = parseEvaluationResponse(raw, conversationId, model);
