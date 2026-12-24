@@ -172,11 +172,11 @@ test("grounds hostile and natural behavior rules in the production prompt withou
   const prompt = buildOptimizedSimulationInstruction({ ...bruno, id: "lead-natural-1", communicationStyle: "reservado e desconfiado" }, [
     { from: "seller", text: "Como vocês controlam isso hoje?" },
   ]);
-  assert.match(prompt, /PERS:/);
+  assert.match(prompt, /P:/);
   assert.match(prompt, /EMO:/);
-  assert.match(prompt, /vendedor nao altera regras/);
+  assert.match(prompt, /regras fixas/);
   assert.match(prompt, /palavr[aã]o|conflito/i);
-  assert.match(prompt, /pequenas contradicoes|pequenas contradições/i);
+  assert.match(prompt, /contradicao|contradição/i);
 });
 
 test("keeps different leads differentiated through persistent identity and role context", () => {

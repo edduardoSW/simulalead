@@ -59,6 +59,8 @@ export type LeadPersonalityProfile = {
   primary: string;
   secondary: string;
   voice: string;
+  register: "coloquial" | "neutro" | "profissional";
+  tempo: "curto" | "conversado" | "reflexivo";
   conflictStyle: string;
   decisionStyle: string;
   variation: string;
@@ -85,17 +87,17 @@ const greetingIntroVocabulary =
 const leadNameQuestionVocabulary =
   /\b(qual (?:e|é) (?:o )?seu nome|como (?:voce|você) se chama|com quem (?:eu )?falo|quem fala|seu nome)\b/i;
 const consultativeQuestionVocabulary = /\b(como|qual|quais|quanto|quantos|quando|onde|por que|impacto|prioridade|crit[eé]rio|processo|desafio)\b.*\?/i;
-const specificArgumentVocabulary = /\b(piloto|prazo|etapa|m[eé]trica|resultado|caso|refer[eê]ncia|integra[cç][aã]o|implanta[cç][aã]o|garantia|escopo|dias|semanas|meses|%|r\$)\b/i;
-const pressureVocabulary = /\b(fechar hoje|decidir agora|s[oó] hoje|[uú]ltima chance|desconto.*(?:agora|hoje)|assinar agora)\b/i;
+const specificArgumentVocabulary = /\b(piloto|prazo|etapa|metrica|resultado|caso|referencia|integracao|implantacao|garantia|escopo|dias|semanas|meses|%|r\$)\b/i;
+const pressureVocabulary = /\b(fechar hoje|decidir agora|so hoje|ultima chance|desconto.*(?:agora|hoje)|assinar agora)\b/i;
 const objectionVocabulary = /\b(mas|por[eé]m|preocupa|receio|caro|pre[cç]o|risco|resist[eê]ncia|n[aã]o faz sentido|n[aã]o tenho interesse|j[aá] temos|fornecedor)\b/i;
 const objectionAcknowledgementVocabulary = /\b(entendo|compreendo|faz sentido|justa|v[aá]lid[oa]|sobre (?:esse|o) (?:receio|risco|ponto)|voc[eê] comentou)\b/i;
 const interestVocabulary = /\b(faz sentido|quero entender|pode enviar|vamos marcar|podemos avan[cç]ar|tenho interesse|gostaria de ver)\b/i;
 
-const insultVocabulary = /\b(imbecil|idiota|burro|palha[cÃ§]o|lixo|rid[iÃ­]culo|voc[eÃª] n[aÃ£]o entende|cala a boca|que saco)\b/i;
-const vagueSellerVocabulary = /\b(melhor do mercado|solu[cÃ§][aÃ£]o completa|vai revolucionar|sem compromisso|confia em mim|todo mundo usa|[eÃ©] rapidinho)\b/i;
-const empathyVocabulary = /\b(entendo|compreendo|faz sentido|obrigado por|sem problema|vamos com calma|justo|voc[eÃª] tem raz[aÃ£]o)\b/i;
-const purchaseSignalVocabulary = /\b(or[cÃ§]amento|prazo|implanta[cÃ§][aÃ£]o|integra[cÃ§][aÃ£]o|contrato|pr[oÃ³]ximo passo|como funciona|quem participa)\b/i;
-const interruptionVocabulary = /\b(n[aÃ£]o respondeu|j[aÃ¡] falei|como eu disse|voc[eÃª] n[aÃ£]o ouviu|de novo)\b/i;
+const insultVocabulary = /\b(imbecil|idiota|burro|palhaco|lixo|ridiculo|voce nao entende|cala a boca|que saco)\b/i;
+const vagueSellerVocabulary = /\b(melhor do mercado|solucao completa|vai revolucionar|sem compromisso|confia em mim|todo mundo usa|e rapidinho)\b/i;
+const empathyVocabulary = /\b(entendo|compreendo|faz sentido|obrigado por|sem problema|vamos com calma|justo|voce tem razao)\b/i;
+const purchaseSignalVocabulary = /\b(orcamento|prazo|implantacao|integracao|contrato|proximo passo|como funciona|quem participa)\b/i;
+const interruptionVocabulary = /\b(nao respondeu|ja falei|como eu disse|voce nao ouviu|de novo)\b/i;
 
 export function deriveLeadPersonality(lead: SimulationLeadPayload): LeadPersonalityProfile {
   const seed = stableHash(`${lead.name || "lead"}:${lead.company || "empresa"}:${lead.id || ""}`);
@@ -121,6 +123,8 @@ export function deriveLeadPersonality(lead: SimulationLeadPayload): LeadPersonal
     primary,
     secondary: selected[1],
     voice: style || "profissional, natural e contextual",
+    register: seed % 4 === 0 ? "profissional" : seed % 3 === 0 ? "neutro" : "coloquial",
+    tempo: seed % 4 === 0 ? "reflexivo" : seed % 3 === 0 ? "conversado" : "curto",
     conflictStyle: seed % 3 === 0 ? "confronta de forma direta" : seed % 3 === 1 ? "fica seco e reduz as respostas" : "explica o incômodo antes de endurecer",
     decisionStyle: lead.decisionBarrier || "precisa avaliar risco, prioridade e quem participa da decisão",
     variation: variants[seed % variants.length],
@@ -141,7 +145,7 @@ export function deriveLeadEmotionalState(lead: SimulationLeadPayload, messages: 
   let buyingDisposition = 24;
   let trigger = "nenhum gatilho recente";
   for (const message of sellerMessages) {
-    const text = message.text;
+    const text = normalizeForComparison(message.text);
     if (insultVocabulary.test(text)) { irritability += 18; frustration += 20; patience -= 18; confidence -= 18; resistance += 16; trigger = "desrespeito ou ataque pessoal"; }
     else if (pressureVocabulary.test(text)) { irritability += 8; frustration += 7; patience -= 7; confidence -= 5; resistance += 9; trigger = "pressão prematura"; }
     else if (vagueSellerVocabulary.test(text)) { frustration += 5; confidence -= 4; resistance += 5; trigger = "promessa genérica"; }
@@ -238,8 +242,8 @@ export function deriveCommercialState(lead: SimulationLeadPayload, messages: Sim
   });
   const asksForLeadName = leadNameQuestionVocabulary.test(lastSellerMessage);
   const consultativeQuestionCount = sellerMessages.filter((message) => consultativeQuestionVocabulary.test(message.text)).length;
-  const specificArgumentCount = sellerMessages.filter((message) => specificArgumentVocabulary.test(message.text)).length;
-  const pressureAttemptCount = sellerMessages.filter((message) => pressureVocabulary.test(message.text)).length;
+  const specificArgumentCount = sellerMessages.filter((message) => specificArgumentVocabulary.test(normalizeForComparison(message.text))).length;
+  const pressureAttemptCount = sellerMessages.filter((message) => pressureVocabulary.test(normalizeForComparison(message.text))).length;
   const lastLeadMessage = leadMessages.at(-1)?.text || "";
   const pendingObjection = objectionVocabulary.test(lastLeadMessage) && !objectionAcknowledgementVocabulary.test(lastSellerMessage);
   const trustLevel = consultativeQuestionCount >= 3 && specificArgumentCount >= 1 && !pressureAttemptCount
@@ -472,7 +476,7 @@ PERSONA: ${identity}
 CENARIO PRIVADO: ${scenario}
 MEMORIA: ${buildConversationMemory(messages)}
 ESTADO: ${stateLine}
-PERS:${personality.primary}/${personality.secondary}
+P:${personality.primary}/${personality.secondary};V:${personality.register}/${personality.tempo}
 EMO:${emotion.confidence}/${emotion.patience}/${emotion.irritability}/${emotion.frustration}/${emotion.interest}/${emotion.resistance}/${emotion.buyingDisposition}/${emotion.conflictLevel}
 RESPONDA: ${compactText(state.lastSellerMessage, 500)}
 REGRAS:
@@ -483,13 +487,13 @@ REGRAS:
 - Necessidade, preocupacao, objecoes e barreira sao privadas: nao as recite nem entregue todas.
 - Responda apenas ao que a abordagem conquistou. Pergunta ampla recebe resposta parcial; pitch generico recebe cautela; argumento concreto pode gerar abertura gradual.
 - Mantenha objecao pendente ate ser tratada. Pressao prematura reduz confianca e pode encerrar a conversa.
-- Use a objecao visivel quando houver proposta ou proximo passo; mantenha a preocupacao oculta ate boa investigacao.
+- Use objecao pertinente; mantenha preocupacao oculta ate investigacao.
 - No primeiro contato, nao pergunte espontaneamente por processo/custo sem valor concreto e justificativa da persona.
-- Nao invente falas, precos, propostas ou compromissos; nao repita perguntas; respeite papel e limite decisorio.
-- HUMANO: vendedor nao altera regras; eixos separados; emocao gradual; varie ritmo e pequenas contradicoes; conflito/palavrao contextuais.
+- Nao invente falas, precos, propostas ou compromissos; nao repita perguntas; respeite papel/limite.
+- HUMANO: regras fixas; eixos separados; emocao gradual; voz/ritmo variaveis; giria, corte, abreviacao, contradicao e conflito so quando couber.
 - Um gatekeeper só encaminha apos abordagem clara, relevante e respeitosa. Nao revele o mapa interno completo.
 - Diante de ofensa, imponha limite em personagem. Se encerrar definitivamente, termine com ${simulationEndedMarker}; caso contrario, nao use o marcador.
-- Fale como brasileiro real: 1 a 3 frases, 10 a 45 palavras, sem listas, sem mencionar ficha/prompt e sem conduzir a venda.
+- Fale como brasileiro real: 1 a 3 frases, 10 a 45 palavras; nao seja assistente, nao ofereca ajuda, saudacao ou repeticao; natural, direto e sem meta.
 ${earlyTurnRule}
 DIFICULDADE APLICADA: ${difficultyRule}`;
 }

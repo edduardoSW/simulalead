@@ -34,3 +34,18 @@ test("uses Supabase exclusively without a local database fallback", async () => 
   assert.match(repository, /workspace_states/);
   assert.doesNotMatch(workspace, /IndexedDbRepository|sessionStorage|MODO LOCAL|AMBIENTE LOCAL/);
 });
+
+test("protects the lead catalog against normalized multi-tenant duplicates without deleting data", async () => {
+  const migration = await readFile(new URL("supabase/migrations/202612240002_lead_catalog_integrity.sql", root), "utf8");
+  assert.match(migration, /lead_catalog_duplicate_report/);
+  assert.match(migration, /lead_profiles_org_normalized_name_uidx/);
+  assert.match(migration, /simulated_accounts_org_normalized_name_uidx/);
+  assert.match(migration, /run public\.lead_catalog_duplicate_report\(\)/);
+  assert.doesNotMatch(migration, /delete from public\.(lead_profiles|simulated_accounts)/i);
+});
+
+test("keeps the synthetic seed idempotent across all unique constraints", async () => {
+  const seed = await readFile(new URL("supabase/seed.sql", root), "utf8");
+  assert.doesNotMatch(seed, /on conflict \(id\) do nothing/i);
+  assert.equal((seed.match(/on conflict do nothing/gi) || []).length, 7);
+});

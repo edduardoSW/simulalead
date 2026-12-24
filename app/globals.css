@@ -278,6 +278,30 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .local-conversations{border-radius:20px}
 }
 
+/* Shared mobile audit: every workspace surface becomes one readable column. */
+@media(max-width:680px){
+  .local-page,.local-content,.local-title,.dashboard-grid,.scenario-grid,.evaluation-grid,.settings-cards,.team-grid,.history-summary{max-width:100%;min-width:0}
+  .dashboard-grid,.scenario-grid,.evaluation-grid,.settings-cards,.team-grid{grid-template-columns:1fr!important}
+  .local-title{margin-bottom:18px}
+  .local-title h1{font-size:clamp(30px,9vw,38px);line-height:1.05}
+  .local-title>div>p:last-child{max-width:34rem;font-size:14px}
+  .opportunity-table{width:100%;max-width:100%;max-height:none;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .opportunity-head,.opportunity-table>button{min-width:720px}
+  .evaluation-card,.panel,.scenario-card,.settings-cards article{min-width:0}
+  .evaluation-summary,.evaluation-recommendations,.evaluation-next{overflow-wrap:anywhere}
+  .history-summary{grid-template-columns:1fr;padding:16px;gap:12px}
+  .history-summary div{border-right:0;border-bottom:1px solid #45424c;padding-bottom:12px}
+  .history-summary div:last-child{border-bottom:0;padding-bottom:0}
+  .lead-browser-filters{gap:8px}
+  .lead-browser-filters input,.lead-browser-filters select{min-height:48px;font-size:16px}
+  .local-lead-grid>button{min-height:0;padding:18px}
+  .local-lead-grid>button h2{font-size:20px}
+  .local-lead-grid>button p,.local-lead-grid>button small,.local-lead-grid>button b{font-size:13px;line-height:1.45}
+  .local-lead-sheet{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
+  .lead-sheet-body{grid-template-columns:1fr!important;padding:12px}
+  .local-lead-sheet>header{padding:18px}
+}
+
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;animation-delay:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
