@@ -3,6 +3,7 @@ import { generateGeminiContent, type GeminiAttempt } from "../../../lib/gemini-c
 import { classifyEvaluationProviderFailure } from "../../../lib/gemini-evaluation-error";
 import { migrateLocalData, type LocalEvaluation } from "../../../lib/local-domain";
 import { createAdminSupabase, createAuthenticatedSupabase } from "../../../lib/supabase-server";
+import { getGeminiApiKey } from "../../../lib/gemini-config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -99,7 +100,7 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
   const account = data.accounts.find((item) => item.id === conversation.accountId);
   const opportunity = data.opportunities.find((item) => item.id === conversation.opportunityId);
   const product = data.products.find((item) => item.id === opportunity?.primaryProductId);
-  const apiKey = process.env.GEMINI_EVALUATION_API_KEY;
+  const apiKey = getGeminiApiKey();
   if (!apiKey) return { status: 503, body: { error: "A API de avaliação não está configurada." } };
   const model = evaluationModel();
 

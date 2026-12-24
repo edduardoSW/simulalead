@@ -18,7 +18,7 @@ Preencha `.env.local` com as credenciais do seu ambiente. Esse arquivo é ignora
 
 | Variável | Visibilidade | Finalidade |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | Somente servidor | Chave usada exclusivamente nas simulações. Nunca use prefixo `NEXT_PUBLIC_`. |
+| `GEMINI_API_KEY` | Somente servidor | Chave Gemini usada pelas simulações e avaliações. Nunca use prefixo `NEXT_PUBLIC_`. |
 | `GEMINI_MODEL` | Somente servidor | Modelo das simulações; padrão: `gemini-3.5-flash-lite`. |
 | `GEMINI_TIMEOUT_MS` | Somente servidor | Timeout por tentativa, em milissegundos. |
 | `GEMINI_MAX_OUTPUT_TOKENS` | Somente servidor | Teto de saída por resposta; padrão econômico: `180`. |
@@ -26,7 +26,6 @@ Preencha `.env.local` com as credenciais do seu ambiente. Esse arquivo é ignora
 | `GEMINI_USER_RPM_LIMIT` | Somente servidor | Limite de chamadas por minuto por usuário; padrão: `4`. |
 | `GEMINI_USER_DAILY_REQUEST_LIMIT` | Somente servidor | Limite diário de chamadas por usuário; padrão: `50`. |
 | `GEMINI_USER_DAILY_TOKEN_LIMIT` | Somente servidor | Limite diário de tokens por usuário; padrão: `200000`. |
-| `GEMINI_EVALUATION_API_KEY` | Somente servidor | Chave exclusiva da avaliação final. Não é fallback da simulação. |
 | `GEMINI_EVALUATION_MODEL` | Somente servidor | Modelo das avaliações; padrão: `gemini-3.5-flash-lite`. |
 | `GEMINI_EVALUATION_MAX_OUTPUT_TOKENS` | Somente servidor | Teto de saída da avaliação; padrão: `900`. |
 | `GEMINI_EVALUATION_USER_RPM_LIMIT` | Somente servidor | Limite de avaliações por minuto por usuário; padrão: `2`. |

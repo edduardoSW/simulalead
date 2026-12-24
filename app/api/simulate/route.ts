@@ -13,6 +13,7 @@ import {
 import { migrateLocalData } from "../../../lib/local-domain";
 import { buildGenerationSnapshot } from "../../../lib/simulation-snapshot";
 import { createAdminSupabase, createAuthenticatedSupabase } from "../../../lib/supabase-server";
+import { getGeminiApiKey } from "../../../lib/gemini-config";
 
 type SimulationRequest = {
   conversationId?: string;
@@ -381,7 +382,7 @@ async function generateAndPersist(
   const conversationId = requestBody.conversationId!;
   const batchId = requestBody.batchId!;
   const requestId = requestBody.requestId!;
-  const requiresProvider = Boolean(process.env.GEMINI_API_KEY) && !shouldDeclineEarlyMeeting(messages);
+  const requiresProvider = Boolean(getGeminiApiKey()) && !shouldDeclineEarlyMeeting(messages);
   const usageLimit = requiresProvider ? await checkUsageLimit(auth, configuredGeminiModel(), requestId) : null;
   const result = usageLimit || await generateSimulationResult(requestBody, lead, messages, diagnostic, async (metric) => {
     try {
@@ -462,7 +463,7 @@ async function generateSimulationResult(
   diagnostic: Record<string, unknown>,
   recordAttempt: (metric: ProviderAttemptMetric) => Promise<void>,
 ): Promise<SimulationResult> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = getGeminiApiKey();
   logDiagnostic("Preparando simulacao Gemini.", diagnostic);
 
   if (!apiKey) {

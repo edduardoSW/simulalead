@@ -33,7 +33,7 @@ Os limites são configurados por ambiente, portanto a migração futura para um 
 - `GEMINI_MAX_OUTPUT_TOKENS=180`
 - `GEMINI_THINKING_LEVEL=minimal`
 
-As simulações usam `GEMINI_API_KEY` e `GEMINI_MODEL=gemini-2.5-flash-lite`. A avaliação final usa exclusivamente `GEMINI_EVALUATION_API_KEY` e `GEMINI_EVALUATION_MODEL=gemini-2.5-flash`, com limites próprios de RPM, requisições diárias e tokens. A segunda chave não é usada como fallback para contornar cotas.
+As simulações e avaliações usam exclusivamente `GEMINI_API_KEY`. Cada operação mantém seu próprio modelo, prompt, limite de saída e limites de uso; compartilhar a credencial não mistura esses parâmetros.
 
 O limite diário segue a virada do dia no fuso `America/Los_Angeles`, alinhado ao reset de RPD informado pelo Gemini. Um 429 de minuto só é repetido uma vez quando o provedor informa `Retry-After` de até 20 segundos. Cota diária ou problema de faturamento não é repetido automaticamente.
 
@@ -50,6 +50,6 @@ As views `gemini_usage_by_user` e `gemini_usage_by_simulation` usam `security_in
 
 ## Segurança
 
-As duas chaves Gemini permanecem somente nas rotas de servidor. `GEMINI_API_KEY` atende apenas simulações e `GEMINI_EVALUATION_API_KEY` apenas avaliações concluídas. A gravação de métricas aceita somente `service_role`; clientes autenticados consultam apenas dados liberados por RLS. Não existe rotação entre chaves para contornar limites.
+A chave Gemini permanece somente nas rotas de servidor. `GEMINI_API_KEY` atende simulações, treinamentos e avaliações, com métricas separadas por operação. A gravação de métricas aceita somente `service_role`; clientes autenticados consultam apenas dados liberados por RLS. Não existe rotação entre chaves para contornar limites.
 
 O cache explícito não foi ativado: ele é um recurso cobrado e o contexto otimizado normalmente fica abaixo do mínimo útil para caching. Tokens atendidos pelo cache implícito continuam sendo registrados quando o provedor os informa.

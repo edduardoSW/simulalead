@@ -19,9 +19,9 @@ async function loadLocalEnvironment() {
 
 await loadLocalEnvironment();
 
-const apiKey = process.env.GEMINI_EVALUATION_API_KEY?.trim();
+const apiKey = process.env.GEMINI_API_KEY?.trim();
 const model = process.env.GEMINI_EVALUATION_MODEL?.trim();
-if (!apiKey || !model) throw new Error("Configure GEMINI_EVALUATION_API_KEY e GEMINI_EVALUATION_MODEL em .env.local.");
+if (!apiKey || !model) throw new Error("Configure GEMINI_API_KEY e GEMINI_EVALUATION_MODEL em .env.local.");
 
 const conversation = {
   id: "live-evaluation-smoke-test",

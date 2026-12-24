@@ -9,7 +9,7 @@ for (const line of source.split(/\r?\n/)) {
   if (match && !process.env[match[1]]) process.env[match[1]] = match[2].trim().replace(/^(['"])(.*)\1$/, "$2");
 }
 
-const apiKey = process.env.GEMINI_EVALUATION_API_KEY?.trim();
+const apiKey = process.env.GEMINI_API_KEY?.trim();
 const model = process.env.GEMINI_EVALUATION_MODEL?.trim();
 if (!apiKey || !model) throw new Error("Configuração de avaliação ausente.");
 

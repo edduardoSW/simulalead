@@ -12,7 +12,7 @@ async function loadLocalEnvironment() {
 }
 
 await loadLocalEnvironment();
-const validKey = process.env.GEMINI_EVALUATION_API_KEY?.trim();
+const validKey = process.env.GEMINI_API_KEY?.trim();
 const validModel = process.env.GEMINI_EVALUATION_MODEL?.trim();
 if (!validKey || !validModel) throw new Error("Configure a integração de avaliação em .env.local.");
 const body = { contents: [{ role: "user", parts: [{ text: "Responda apenas OK." }] }] };

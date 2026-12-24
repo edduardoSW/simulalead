@@ -8,6 +8,7 @@ import {
   type SimulationLeadPayload,
 } from "../../../lib/simulation-context";
 import { createAdminSupabase, createAuthenticatedSupabase } from "../../../lib/supabase-server";
+import { getGeminiApiKey } from "../../../lib/gemini-config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -98,7 +99,7 @@ async function generate(userId: string, client: ReturnType<typeof createAuthenti
   const limit = (Array.isArray(limitData) ? limitData[0] : limitData) as UsageLimitRow | null;
   if (limit?.allowed === false) return result(429, { error: "Limite de uso do Gemini atingido.", retryAfterSeconds: Number(limit.retry_after_seconds || 0) });
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = getGeminiApiKey();
   if (!apiKey) return result(503, { error: "A API de simulação não está configurada." });
   const attempt = await generateGeminiContent({
     apiKey,

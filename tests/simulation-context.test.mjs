@@ -269,10 +269,8 @@ test("separates simulation and final evaluation Gemini workloads", async () => {
     readFile(new URL("../supabase/migrations/202611140002_gemini_efficiency.sql", import.meta.url), "utf8"),
     readFile(new URL("../.env.example", import.meta.url), "utf8"),
   ]);
-  assert.match(simulationRoute, /process\.env\.GEMINI_API_KEY/);
-  assert.doesNotMatch(simulationRoute, /GEMINI_EVALUATION_API_KEY/);
-  assert.match(evaluationRoute, /process\.env\.GEMINI_EVALUATION_API_KEY/);
-  assert.doesNotMatch(evaluationRoute, /process\.env\.GEMINI_API_KEY\b/);
+  assert.match(simulationRoute, /getGeminiApiKey/);
+  assert.match(evaluationRoute, /getGeminiApiKey/);
   assert.match(simulationRoute, /generateGeminiContent/);
   assert.match(evaluationRoute, /generateGeminiContent/);
   assert.doesNotMatch(simulationRoute, /generativelanguage\.googleapis\.com/);
@@ -300,8 +298,7 @@ test("keeps independent training authenticated and isolated from persisted lead 
   assert.match(component, /fetch\("\/api\/training"/);
   assert.match(component, /authorization: `Bearer \$\{accessToken\}`/);
   assert.doesNotMatch(component, /fetch\("\/api\/simulate"/);
-  assert.match(route, /process\.env\.GEMINI_API_KEY/);
-  assert.doesNotMatch(route, /GEMINI_EVALUATION_API_KEY/);
+  assert.match(route, /getGeminiApiKey/);
   assert.match(route, /check_gemini_usage_limit/);
   assert.match(route, /record_independent_training_usage/);
   assert.match(route, /requestsInFlight/);

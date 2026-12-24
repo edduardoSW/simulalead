@@ -34,7 +34,7 @@ async function listFlashLiteModels(label, apiKey, configuredModel) {
 await loadLocalEnvironment();
 const configurations = [
   ["simulation", process.env.GEMINI_API_KEY?.trim(), process.env.GEMINI_MODEL?.trim()],
-  ["evaluation", process.env.GEMINI_EVALUATION_API_KEY?.trim(), process.env.GEMINI_EVALUATION_MODEL?.trim()],
+  ["evaluation", process.env.GEMINI_API_KEY?.trim(), process.env.GEMINI_EVALUATION_MODEL?.trim()],
 ];
 for (const [label, apiKey, model] of configurations) {
   if (!apiKey || !model) throw new Error(`${label}: chave ou modelo não configurado.`);
