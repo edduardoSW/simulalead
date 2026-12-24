@@ -6,6 +6,7 @@ import {
   buildOptimizedSimulationInstruction,
   buildSimulationInstruction,
   classifyLeadClosure,
+  isAcceptableLeadReply,
   deriveLeadEmotionalState,
   deriveLeadPersonality,
   deriveCommercialState,
@@ -223,6 +224,13 @@ test("classifies definitive closure without requiring the internal marker", () =
   assert.equal(classifyLeadClosure("Fechado, pode enviar a proposta.", context), "negotiation_completed");
 });
 
+test("accepts natural short replies without rewriting or requiring punctuation", () => {
+  assert.equal(isAcceptableLeadReply("Pode mandar"), true);
+  assert.equal(isAcceptableLeadReply("ué?"), true);
+  assert.equal(isAcceptableLeadReply("assistant: resposta"), false);
+  assert.equal(isAcceptableLeadReply('{"text":"resposta"}'), false);
+});
+
 test("reconciles errors only with a response from the same request batch", () => {
   const conversations = [{
     id: "conversation-1",
@@ -252,6 +260,10 @@ test("does not fabricate commercial lead replies on technical failures", async (
   assert.match(route, /technical:\s*true/);
   assert.doesNotMatch(route, /conversation-policy|shouldDeclineEarlyMeeting\(messages\)/);
   assert.match(route, /snapshot\.conversationStatus === "completed"/);
+  assert.match(route, /Payload Gemini preparado/);
+  assert.match(route, /responseTextLogged: false/);
+  assert.match(route, /emotionalStateBefore/);
+  assert.match(route, /emotionalStateAfter/);
   assert.doesNotMatch(inbox, /result\.text\|\|result\.error\|\|/);
   assert.doesNotMatch(inbox, /Recebi suas mensagens\. Vou analisar/);
   assert.doesNotMatch(trainings, /Pode explicar isso de maneira mais concreta\?|Ainda n[aã]o ficou claro para mim/);

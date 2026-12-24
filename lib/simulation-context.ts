@@ -181,6 +181,19 @@ export function isNaturalReply(text: string) {
   return normalized.length >= 18 && words.length >= 4 && /[.!?…]["']?$/.test(normalized);
 }
 
+export const simulationPromptVersion = "lead-conversation-v4";
+
+// Provider output is accepted when it is a plausible message, including a short
+// WhatsApp-style reply without final punctuation. It is not rewritten locally.
+export function isAcceptableLeadReply(text: string) {
+  const normalized = text.trim();
+  const words = normalized.split(/\s+/).filter(Boolean);
+  if (normalized.length < 2 || words.length === 0 || words.length > 80) return false;
+  if (/^(?:assistant|modelo|lead)\s*:/i.test(normalized)) return false;
+  if (/^[\[{].*[\]}]$/.test(normalized)) return false;
+  return true;
+}
+
 export const simulationEndedMarker = "[SIMULACAO_ENCERRADA]";
 
 export type LeadClosureState = "ongoing" | "threatened" | "paused" | "definitive" | "negotiation_completed";

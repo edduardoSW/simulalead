@@ -1,7 +1,7 @@
 import { generateGeminiContent, isGeminiCredentialError, type GeminiAttempt } from "../../../lib/gemini-client";
 import {
   buildOptimizedSimulationInstruction,
-  isNaturalReply,
+  isAcceptableLeadReply,
   parseLeadReply,
   toOptimizedGeminiContents,
   type SimulationChatMessage,
@@ -125,7 +125,7 @@ async function generate(userId: string, client: ReturnType<typeof createAuthenti
   }
   const raw = attempt.data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim() || "";
   const reply = parseLeadReply(raw);
-  if (!isNaturalReply(reply.text)) return result(502, { error: "O Gemini retornou uma resposta incompleta para o treinamento." });
+  if (!isAcceptableLeadReply(reply.text)) return result(502, { error: "O Gemini retornou uma resposta incompleta para o treinamento." });
   return result(200, { text: reply.text, ended: reply.ended, model, conversationId, requestId });
 }
 

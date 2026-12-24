@@ -2,9 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateGeminiContent, isGeminiCredentialError, type GeminiAttempt } from "../../../lib/gemini-client";
 import {
   buildOptimizedSimulationInstruction,
-  isNaturalReply,
+  isAcceptableLeadReply,
+  deriveCommercialState,
+  deriveLeadEmotionalState,
   normalizeSimulationMessages,
   parseLeadReply,
+  simulationPromptVersion,
   toOptimizedGeminiContents,
   type SimulationChatMessage,
   type SimulationLeadPayload,
@@ -93,6 +96,14 @@ function hasValidIdentifiers(body: unknown): body is ValidatedSimulationRequest 
 
 function logDiagnostic(event: string, details: Record<string, unknown>) {
   console.info(`[simulaLEAD] ${event}`, details);
+}
+
+function logGenerationTrace(event: string, details: Record<string, unknown>) {
+  logDiagnostic(event, {
+    ...details,
+    promptVersion: simulationPromptVersion,
+    responseTextLogged: false,
+  });
 }
 
 function configuredGeminiTimeoutMs() {
@@ -262,7 +273,10 @@ export async function GET(request: Request) {
     const snapshot = await loadPersistedSnapshot(auth, conversationId, batchId);
     if (!snapshot) return toResponse(technicalResult("Esta simulacao nao existe ou nao pertence ao usuario atual.", 404, false));
     const persisted = await reconcilePersistedResponse(auth, conversationId, batchId, snapshot.batchResponse);
-    if (persisted) return Response.json(persisted);
+    if (persisted) {
+      logGenerationTrace("Resposta recuperada da persistencia", { userId: auth.userId, conversationId, batchId, requestId: persisted.requestId, responseOrigin: "persisted_or_recovered", simulationEnded: persisted.ended });
+      return Response.json(persisted);
+    }
     if (snapshot.conversationStatus === "completed") {
       return Response.json({ status: "completed", simulationEnded: true, error: "Esta simulacao ja foi encerrada.", retryable: false, conversationId, batchId }, { status: 409 });
     }
@@ -313,7 +327,10 @@ export async function POST(request: Request) {
     const snapshot = await loadPersistedSnapshot(auth, requestBody.conversationId, requestBody.batchId);
     if (!snapshot) return toResponse(technicalResult("Esta simulacao nao existe ou nao pertence ao usuario atual.", 404, false));
     const persisted = await reconcilePersistedResponse(auth, requestBody.conversationId, requestBody.batchId, snapshot.batchResponse);
-    if (persisted) return Response.json(persisted);
+    if (persisted) {
+      logGenerationTrace("Resposta recuperada da persistencia", { userId: auth.userId, conversationId: requestBody.conversationId, batchId: requestBody.batchId, requestId: persisted.requestId, responseOrigin: "persisted_or_recovered", simulationEnded: persisted.ended });
+      return Response.json(persisted);
+    }
     if (snapshot.conversationStatus === "completed") {
       return Response.json({ status: "completed", simulationEnded: true, error: "Esta simulacao ja foi encerrada.", retryable: false, conversationId: requestBody.conversationId, batchId: requestBody.batchId }, { status: 409 });
     }
@@ -330,6 +347,7 @@ export async function POST(request: Request) {
     const diagnostic = {
       userId: auth.userId,
       leadId: lead.id || "unknown",
+      promptVersion: simulationPromptVersion,
       conversationId: requestBody.conversationId || "adhoc",
       batchId: requestBody.batchId || "none",
       requestId: requestBody.requestId || "none",
@@ -480,6 +498,21 @@ async function generateSimulationResult(
   const contents = toOptimizedGeminiContents(messages);
   const preferredModel = configuredGeminiModel();
   const timeoutMs = configuredGeminiTimeoutMs();
+  const beforeEmotion = deriveLeadEmotionalState(lead, messages);
+  const beforeCommercialState = deriveCommercialState(lead, messages);
+  logGenerationTrace("Payload Gemini preparado", {
+    ...diagnostic,
+    responseOrigin: "primary_model",
+    requestedModel: preferredModel,
+    effectiveModel: preferredModel,
+    systemInstructionCharacters: systemInstruction.length,
+    contentMessageCount: contents.length,
+    contentCharacters: contents.reduce((total, item) => total + item.parts.reduce((sum, part) => sum + part.text.length, 0), 0),
+    temperature: lead.difficulty === "DifÃ­cil" || lead.difficulty === "DifÃƒÂ­cil" ? 0.8 : 0.7,
+    maxOutputTokens: configuredPositiveInteger("GEMINI_MAX_OUTPUT_TOKENS", 180, 480),
+    emotionalStateBefore: beforeEmotion,
+    commercialStateBefore: beforeCommercialState,
+  });
   const geminiBody = JSON.stringify({
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents,
@@ -522,8 +555,19 @@ async function generateSimulationResult(
       const rawText = gemini.data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
       const parsed = parseLeadReply(rawText || "", messages);
       const text = parsed.text;
-      if (text && isNaturalReply(text) && (!finishReason || finishReason === "STOP")) {
-        logDiagnostic("Resposta Gemini gerada.", { ...diagnostic, model, attempt, finishReason: finishReason || "STOP" });
+      if (text && isAcceptableLeadReply(text) && (!finishReason || finishReason === "STOP")) {
+        const afterMessages = [...messages, { from: "lead" as const, text }];
+        logGenerationTrace("Resposta Gemini gerada", {
+          ...diagnostic,
+          responseOrigin: "primary_model",
+          requestedModel: preferredModel,
+          effectiveModel: model,
+          attemptCount: attempt + 1,
+          finishReason: finishReason || "STOP",
+          closureState: parsed.closureState,
+          emotionalStateAfter: deriveLeadEmotionalState(lead, afterMessages),
+          commercialStateAfter: deriveCommercialState(lead, afterMessages),
+        });
         return simulationResult({ text, ended: parsed.ended, model, conversationId: requestBody.conversationId, batchId: requestBody.batchId, requestId: requestBody.requestId });
       }
       lastError = finishReason === "MAX_TOKENS"
