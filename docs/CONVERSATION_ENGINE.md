@@ -60,3 +60,11 @@ recusa, escalada e conversão sem relaxar as regras de segurança.
   aplicação em produção não pôde ser confirmada sem acesso ao projeto Supabase.
   Ela precisa estar aplicada e as grants da função precisam existir antes de
   considerar a validação de limite resolvida em produção.
+
+## Catálogo de prospecção
+
+O catálogo agora gera 300 empresas com nomes únicos e inclui, por oportunidade,
+canal sugerido, gancho de contato e uma abertura inicial variável. A tela de
+Leads permite buscar também pelo gancho e mostra essas informações na ficha da
+oportunidade. Catálogos já existentes recebem os novos metadados sem apagar
+conversas ou avaliações.

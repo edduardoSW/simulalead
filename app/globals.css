@@ -186,6 +186,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* Conversations are the product centerpiece. */
 .local-conversations{overflow:hidden;border:1px solid var(--line);border-radius:26px;background:#fff;box-shadow:0 18px 50px rgba(34,47,36,.06)}
+.lead-contact-hint{display:block!important;color:#52634b!important;font-weight:700}
+.lead-opening{border-left:3px solid var(--lime-strong);padding:10px 12px;background:#f4faea;border-radius:8px;line-height:1.5}
 .local-conversations>aside:first-child{background:#f5f8f5;border-color:var(--line)}
 .local-conversations>aside:first-child button{border-color:var(--line);border-radius:15px;margin:4px 8px;width:calc(100% - 16px)}
 .local-conversations>aside:first-child button:hover{background:#fff}

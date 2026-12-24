@@ -27,6 +27,9 @@ export type LeadProfile = {
   companyStory: string;
   currentMoment: string;
   publicHistory: string;
+  contactChannel: "WhatsApp" | "E-mail" | "LinkedIn" | "Telefone";
+  outreachHook: string;
+  recommendedOpening: string;
   contacts: SimulatedContact[];
 };
 
@@ -59,6 +62,15 @@ const companyNames = ["Vitta Norte", "Aurora Foods", "Conta Clara", "Nomad Suppl
 const cities = ["Belo Horizonte, MG", "São Paulo, SP", "Curitiba, PR", "Recife, PE", "Campinas, SP", "Florianópolis, SC", "Goiânia, GO", "Salvador, BA"];
 const moments = ["está ampliando a equipe e revisando os processos internos", "abriu uma nova unidade e precisa organizar o crescimento", "quer reduzir tarefas manuais antes do próximo ciclo comercial", "está comparando fornecedores para um projeto prioritário", "passa por uma modernização da operação"];
 
+const companyVariants = ["Centro", "Prime", "Digital", "Ativa", "Norte", "Sul", "Hub", "Nova", "Operacoes", "Grupo", "Conecta", "Mais", "360", "Essencial", "Viva", "Pro", "Avanca", "Central", "Ponto", "Aberta", "Integra", "Base", "Mosaico", "Origem", "Pulso", "Raiz", "Clara", "Plural", "Pratica"];
+const contactChannels: LeadProfile["contactChannel"][] = ["WhatsApp", "E-mail", "LinkedIn", "Telefone"];
+
+function companyNameFor(index: number) {
+  const base = companyNames[index % companyNames.length];
+  const variant = companyVariants[Math.floor(index / companyNames.length) - 1];
+  return variant ? `${base} ${variant}` : base;
+}
+
 function contactsFor(index:number, size:string):SimulatedContact[]{
   const person=(offset:number)=>`${firstNames[(index+offset)%firstNames.length]} ${lastNames[(index*5+offset)%lastNames.length]}`;
   if(size==="Microempresa") return [{id:`${index}-owner`,name:person(0),jobTitle:"Proprietário(a)",department:"Direção",buyingRole:"decision_maker",influence:5,decisionPower:5,status:"known",relationship:"Novo",nextAction:"Entender a prioridade do negócio"}];
@@ -73,6 +85,14 @@ export const leadProfiles: LeadProfile[] = Array.from({ length: 300 }, (_, index
   const solution = solutions[index % solutions.length];
   const companySize = sizes[(index * 5) % sizes.length];
   const contacts = contactsFor(index,companySize);
+  const company = companyNameFor(index);
+  const contactChannel = contactChannels[index % contactChannels.length];
+  const outreachHook = `${solution[1]}. O momento atual indica uma conversa de descoberta, nao uma proposta pronta.`;
+  const recommendedOpening = index % 3 === 0
+    ? `Oi, ${contacts[0].name.split(" ")[0]}. Vi que a empresa esta em um momento de mudanca. Posso entender como voces lidam com isso hoje?`
+    : index % 3 === 1
+      ? `Oi, ${contacts[0].name.split(" ")[0]}. Tenho uma pergunta rapida sobre ${solution[0].toLowerCase()}: isso ja esta resolvido por ai ou ainda e um ponto em aberto?`
+      : `Opa, ${contacts[0].name.split(" ")[0]}. Nao quero tomar seu tempo; posso adiantar por que estou entrando em contato?`;
   return {
     id: `lead-ti-${String(index + 1).padStart(3, "0")}`,
     name: contacts[0].name,
@@ -89,13 +109,16 @@ export const leadProfiles: LeadProfile[] = Array.from({ length: 300 }, (_, index
     possibleOutcome: possibleOutcomes[index % possibleOutcomes.length],
     motivation: motivations[(index * 19) % motivations.length],
     decisionPower: index % 5 === 0 ? "Influenciador, depende de aprovação" : index % 4 === 0 ? "Compartilha a decisão" : "Decisor final",
-    company: companyNames[index % companyNames.length],
+    company,
     founder: `${firstNames[(index + 4) % firstNames.length]} ${lastNames[(index * 3 + 2) % lastNames.length]}`,
     foundedYear: 2004 + (index % 18),
     location: cities[index % cities.length],
     companyStory: `A ${companyNames[index % companyNames.length]} nasceu para atender o mercado de ${segments[(index * 7) % segments.length].toLowerCase()} com uma operação próxima e especializada. Cresceu principalmente por indicação e agora busca profissionalizar sua estrutura sem perder a relação pessoal com os clientes.`,
     currentMoment: `A empresa ${moments[index % moments.length]}. O tema ganhou prioridade porque ${solution[1].toLowerCase()}.`,
     publicHistory: index % 4 === 0 ? "Já conversou com outro fornecedor, mas não avançou por falta de clareza no escopo." : index % 3 === 0 ? "Baixou um material sobre o tema e aceitou receber uma abordagem consultiva." : "Ainda não houve contato comercial anterior registrado.",
+    contactChannel,
+    outreachHook,
+    recommendedOpening,
     contacts,
   };
 });

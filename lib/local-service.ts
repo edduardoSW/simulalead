@@ -1,6 +1,7 @@
 import { migrateLocalData,newId,type LocalData,type LocalEvaluation } from "./local-domain";
 import type { LocalRepository } from "./local-repository";
 import { createItTemplateCatalog } from "./it-template-catalog";
+import { leadProfiles } from "./leads";
 
 export class LocalApplicationService {
  constructor(private repository:LocalRepository){}
@@ -9,6 +10,12 @@ export class LocalApplicationService {
   const data=await this.load(),needs=data.products.length>0&&(data.accounts.length===30||data.accounts.length===300)&&data.opportunities.length===0;
   if(needs){const t=createItTemplateCatalog(data.products[0]),upgraded={...data,products:t.products,accounts:t.accounts,opportunities:t.opportunities,scenarios:t.scenarios,conversations:[]};await this.repository.save(upgraded);return upgraded}
   if(data.scenarios.length===5&&data.scenarios.some(s=>!s.trainingLead)){const templates=createItTemplateCatalog(data.products[0]);const upgraded={...data,scenarios:templates.scenarios};await this.repository.save(upgraded);return upgraded}
+  const needsLeadContactMetadata = data.accounts.length === leadProfiles.length && data.opportunities.length === leadProfiles.length && data.opportunities.some((opportunity) => !opportunity.outreachHook);
+  if (needsLeadContactMetadata) {
+   const upgraded = { ...data, opportunities: data.opportunities.map((opportunity, index) => ({ ...opportunity, contactChannel: opportunity.contactChannel || leadProfiles[index]?.contactChannel, outreachHook: opportunity.outreachHook || leadProfiles[index]?.outreachHook, recommendedOpening: opportunity.recommendedOpening || leadProfiles[index]?.recommendedOpening })) };
+   await this.repository.save(upgraded);
+   return upgraded;
+  }
   const conversations=data.conversations.flatMap(c=>{const opportunity=data.opportunities.find(o=>o.id===c.opportunityId)||data.opportunities.find(o=>o.accountId===c.accountId);if(!opportunity)return[];const account=data.accounts.find(a=>a.id===opportunity.accountId);if(!account)return[];const contact=account.contacts.find(x=>x.id===c.currentContactId)||account.contacts.find(x=>x.id===opportunity.currentContactId)||account.contacts.find(x=>x.visibility==="known")||account.contacts[0];return contact?[{...c,accountId:account.id,opportunityId:opportunity.id,currentContactId:contact.id}]:[]});
   if(JSON.stringify(conversations)!==JSON.stringify(data.conversations)){const repaired={...data,conversations};await this.repository.save(repaired);return repaired}return data;
  }
