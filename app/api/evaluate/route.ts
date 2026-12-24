@@ -53,6 +53,21 @@ function evaluationDiagnostic(requestId: string, operation: string, model: strin
   console.info("[simulaLEAD] evaluation_diagnostic", { requestId, operation, model, providerStatus: status, durationMs, category });
 }
 
+function persistenceDiagnostic(requestId: string, model: string, error: unknown, category: string) {
+  const value = error && typeof error === "object" ? error as Record<string, unknown> : {};
+  const safe = (entry: unknown) => typeof entry === "string" ? entry.slice(0, 500) : entry ?? null;
+  console.error("[simulaLEAD] evaluation_persistence_diagnostic", {
+    requestId,
+    operation: "persist_evaluation",
+    model,
+    category,
+    code: safe(value.code),
+    message: safe(value.message || (error instanceof Error ? error.message : null)),
+    details: safe(value.details),
+    hint: safe(value.hint),
+  });
+}
+
 async function recordUsage(userId: string, conversationId: string, requestId: string, model: string, attempt: GeminiAttempt) {
   const usage = attempt.data?.usageMetadata;
   try {
@@ -140,14 +155,26 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
   const raw = attempt.data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim() || "";
   try {
     const evaluation = parseEvaluationResponse(raw, conversationId, model);
-    const { data: persisted, error: persistenceError } = await createAdminSupabase().rpc("persist_gemini_evaluation", {
+    let persistenceResponse: { data: unknown; error: unknown };
+    try {
+      persistenceResponse = await createAdminSupabase().rpc("persist_gemini_evaluation", {
       requested_seller_id: userId,
       requested_organization_id: organizationId,
       requested_conversation_id: conversationId,
       requested_evaluation: evaluation,
-    });
-    if (persistenceError || !persisted) {
+      });
+    } catch (error) {
+      persistenceDiagnostic(requestId, model, error, "server_or_rpc_exception");
+      return { status: 503, body: { error: "A avaliacao foi gerada, mas nao pode ser salva. A conversa foi preservada; tente novamente." } };
+    }
+    const { data: persisted, error: persistenceError } = persistenceResponse;
+    if (persistenceError) {
+      persistenceDiagnostic(requestId, model, persistenceError, "rpc_error");
       return { status: 503, body: { error: "A avaliação foi gerada, mas não pôde ser salva. A conversa foi preservada; tente novamente." } };
+    }
+    if (!persisted) {
+      persistenceDiagnostic(requestId, model, { message: "persist_gemini_evaluation returned an empty result" }, "empty_rpc_result");
+      return { status: 503, body: { error: "A avaliacao foi gerada, mas nao pode ser confirmada no historico. Tente novamente." } };
     }
     return { status: 200, body: { evaluation: persisted as LocalEvaluation } };
   } catch {

@@ -24,11 +24,24 @@ export type LocalData = { organization:LocalOrganization|null; products:LocalPro
 export const emptyLocalData=():LocalData=>({organization:null,products:[],sellers:[],accounts:[],opportunities:[],scenarios:[],conversations:[],evaluations:[],notifications:[]});
 export const newId=()=>crypto.randomUUID();
 
+export function normalizeQuestionKey(value:string){
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[!?.,;:]+/g," ").replace(/\s+/g," ").trim();
+}
+
+export function dedupeQuestions(values:unknown[]){
+  const seen=new Set<string>();
+  return values.filter((value):value is string=>typeof value==="string"&&Boolean(value.trim())).map(value=>value.replace(/\s+/g," ").trim()).filter(value=>{
+    const key=normalizeQuestionKey(value);
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  });
+}
+
 export function createProduct(input:{name:string;description:string}):LocalProduct{const createdAt=new Date().toISOString();return{id:newId(),name:input.name.trim(),category:"Serviços de TI",description:input.description.trim(),problemSolved:"Não informado",audience:"Não informado",benefits:[],features:[],differentiators:[],limitations:[],exclusions:[],commonObjections:[],qualificationQuestions:[],materials:[],complementaryServiceIds:[],createdAt}}
 
 export function migrateLocalData(value:unknown):LocalData{
   const base=emptyLocalData(); if(!value||typeof value!=="object")return base; const raw=value as Record<string,unknown>;
   const accounts=((raw.accounts as Array<Record<string,unknown>>)||[]).map(account=>({...account,employeeCount:String(account.employeeCount||"Não informado"),context:String(account.context||account.story||"Não informado"),knownProblem:String(account.knownProblem||account.need||"Não informado"),difficulty:(account.difficulty||"Intermediário") as Difficulty,contacts:((account.contacts as Array<Record<string,unknown>>)||[]).map(contact=>({...contact,visibility:(contact.visibility||((contact.known as boolean)?"known":"unknown")) as ContactVisibility,relationship:(contact.relationship||"new") as LocalContact["relationship"],nextAction:String(contact.nextAction||"Investigar o papel no processo")}))})) as LocalAccount[];
-  const products=((raw.products as Array<Record<string,unknown>>)||[]).map(product=>({...createProduct({name:String(product.name||"Serviço não informado"),description:String(product.description||"Não informado")}),...product,category:String(product.category||"Serviços de TI"),problemSolved:String(product.problemSolved||"Não informado"),audience:String(product.audience||"Não informado"),benefits:(product.benefits as string[])||[],features:(product.features as string[])||[],differentiators:(product.differentiators as string[])||[],limitations:(product.limitations as string[])||[],exclusions:(product.exclusions as string[])||[],commonObjections:(product.commonObjections as string[])||[],qualificationQuestions:(product.qualificationQuestions as string[])||[],materials:(product.materials as string[])||[],complementaryServiceIds:(product.complementaryServiceIds as string[])||[]})) as LocalProduct[];
+  const products=((raw.products as Array<Record<string,unknown>>)||[]).map(product=>({...createProduct({name:String(product.name||"Serviço não informado"),description:String(product.description||"Não informado")}),...product,category:String(product.category||"Serviços de TI"),problemSolved:String(product.problemSolved||"Não informado"),audience:String(product.audience||"Não informado"),benefits:(product.benefits as string[])||[],features:(product.features as string[])||[],differentiators:(product.differentiators as string[])||[],limitations:(product.limitations as string[])||[],exclusions:(product.exclusions as string[])||[],commonObjections:(product.commonObjections as string[])||[],qualificationQuestions:dedupeQuestions((product.qualificationQuestions as unknown[])||[]),materials:(product.materials as string[])||[],complementaryServiceIds:(product.complementaryServiceIds as string[])||[]})) as LocalProduct[];
   return{...base,...raw,accounts,products,opportunities:(raw.opportunities as LocalOpportunity[])||[],conversations:((raw.conversations as Array<Record<string,unknown>>)||[]).map(c=>({...c,sellerId:String(c.sellerId||""),opportunityId:String(c.opportunityId||""),currentContactId:String(c.currentContactId||accounts.find(a=>a.id===c.accountId)?.contacts.find(x=>x.visibility==="known")?.id||""),messages:((c.messages as LocalMessage[])||[]).slice().sort((a,b)=>{const byTime=new Date(a.createdAt).getTime()-new Date(b.createdAt).getTime();return byTime||a.id.localeCompare(b.id)}),handoffs:(c.handoffs as LocalHandoff[])||[],unread:Number(c.unread||0)})) as LocalConversation[]} as LocalData;
 }

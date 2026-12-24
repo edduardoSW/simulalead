@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { LocalAccount, LocalData, LocalMessage } from "../lib/local-domain";
+import { dedupeQuestions, normalizeQuestionKey, type LocalAccount, type LocalData, type LocalMessage } from "../lib/local-domain";
 import { generationKey, hasBatchResponse, type ActiveGeneration, type GenerationErrors } from "../lib/generation-state";
 
 type Sender = "seller" | "contact";
@@ -200,10 +200,10 @@ function LeadSidePanel({ data, account, conversation }: { data: LocalData; accou
     account.contacts[0];
   const conversationSummary = summarizeConversation(conversation.messages);
   const leadMentions = summarizeLeadMentions(conversation.messages);
-  const investigation = [
+  const investigation = dedupeQuestions([
     ...(opportunity?.discoveredFacts || []),
     ...(product?.qualificationQuestions || []).map((question) => `Investigar: ${question}`),
-  ];
+  ]).filter((item) => !conversation.messages.some((message) => message.sender === "seller" && normalizeQuestionKey(message.text) === normalizeQuestionKey(item.replace(/^Investigar:\s*/i, ""))));
 
   return (
     <aside className="conversation-lead-summary">
