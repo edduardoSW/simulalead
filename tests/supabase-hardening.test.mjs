@@ -101,6 +101,19 @@ test("persists final evaluations atomically in the seller-owned simulation", asy
   assert.doesNotMatch(workspace, /service\.saveEvaluation\(result\.evaluation\)/);
 });
 
+test("keeps evaluation usage limits scoped by operation kind", async () => {
+  const [migration, route] = await Promise.all([
+    readFile(new URL("supabase/migrations/202612240001_operation_scoped_gemini_limits.sql", root), "utf8"),
+    readFile(new URL("app/api/evaluate/route.ts", root), "utf8"),
+  ]);
+  assert.match(migration, /check_gemini_usage_limit_v2/);
+  assert.match(migration, /operation_kind = normalized_operation/);
+  assert.match(migration, /requested_operation_kind/);
+  assert.match(migration, /PROJECT_DAILY_QUOTA/);
+  assert.match(route, /requested_operation_kind: "evaluation"/);
+  assert.match(route, /limitReason/);
+});
+
 test("creates team members only through an authenticated server route with rollback", async () => {
   const [route, serverClient, component] = await Promise.all([
     readFile(new URL("app/api/team-members/route.ts", root), "utf8"),

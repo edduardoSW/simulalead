@@ -10,8 +10,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 type EvaluationRequest = { conversationId?: string; requestId?: string };
-type UsageLimitRow = { allowed?: boolean; limit_reason?: string | null; retry_after_seconds?: number };
-type EvaluationResult = { status: number; body: { evaluation?: LocalEvaluation; error?: string; retryAfterSeconds?: number } };
+type UsageLimitRow = { allowed?: boolean; limit_reason?: string | null; retry_after_seconds?: number; requests_last_minute?: number; requests_today?: number; tokens_today?: number };
+type EvaluationResult = { status: number; body: { evaluation?: LocalEvaluation; error?: string; retryAfterSeconds?: number; limitReason?: string } };
 
 const evaluationsInFlight = new Map<string, Promise<EvaluationResult>>();
 const maxRequestBytes = 4_096;
@@ -23,7 +23,21 @@ const configuredInteger = (name: string, fallback: number, maximum: number) => {
 };
 const evaluationModel = () => process.env.GEMINI_EVALUATION_MODEL?.trim() || "gemini-3.5-flash-lite";
 const validId = (value: unknown): value is string => typeof value === "string" && value.length <= 160 && /^[A-Za-z0-9:_-]+$/.test(value);
-const response = (result: EvaluationResult) => Response.json(result.body, { status: result.status });
+const response = (result: EvaluationResult) => Response.json(result.body, {
+  status: result.status,
+  headers: result.body.retryAfterSeconds && result.body.retryAfterSeconds > 0
+    ? { "Retry-After": String(result.body.retryAfterSeconds) }
+    : undefined,
+});
+
+function limitMessage(reason: string | null | undefined, retryAfterSeconds: number) {
+  const wait = retryAfterSeconds > 0 ? ` Tente novamente em cerca de ${retryAfterSeconds}s.` : "";
+  if (reason === "USER_RPM_LIMIT") return `Limite interno de avaliações por minuto atingido.${wait}`;
+  if (reason === "USER_DAILY_REQUEST_LIMIT") return `Limite interno diário de avaliações atingido.${wait}`;
+  if (reason === "USER_DAILY_TOKEN_LIMIT") return `Limite interno diário de tokens de avaliações atingido.${wait}`;
+  if (reason === "PROJECT_DAILY_QUOTA") return `Cota diária do provedor Gemini atingida.${wait}`;
+  return `Limite de avaliações atingido.${wait}`;
+}
 
 function quotaReason(attempt: GeminiAttempt) {
   const detail = attempt.data?.error?.details?.[0];
@@ -119,16 +133,20 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
   if (!apiKey) return { status: 503, body: { error: "A API de avaliação não está configurada." } };
   const model = evaluationModel();
 
-  const { data: limitData, error: limitError } = await client.rpc("check_gemini_usage_limit", {
+  const { data: limitData, error: limitError } = await client.rpc("check_gemini_usage_limit_v2", {
     requested_provider_model: model,
     requested_request_id: requestId,
+    requested_operation_kind: "evaluation",
     requested_rpm_limit: configuredInteger("GEMINI_EVALUATION_USER_RPM_LIMIT", 2, 100),
     requested_daily_request_limit: configuredInteger("GEMINI_EVALUATION_USER_DAILY_REQUEST_LIMIT", 20, 10_000),
     requested_daily_token_limit: configuredInteger("GEMINI_EVALUATION_USER_DAILY_TOKEN_LIMIT", 200_000, 100_000_000),
   });
   if (limitError) return { status: 503, body: { error: "Não foi possível validar o limite da avaliação." } };
   const limit = (Array.isArray(limitData) ? limitData[0] : limitData) as UsageLimitRow | null;
-  if (limit?.allowed === false) return { status: 429, body: { error: "Limite de avaliações atingido. Tente novamente mais tarde.", retryAfterSeconds: Number(limit.retry_after_seconds || 0) } };
+  if (limit?.allowed === false) {
+    const retryAfterSeconds = Number(limit.retry_after_seconds || 0);
+    return { status: 429, body: { error: limitMessage(limit.limit_reason, retryAfterSeconds), retryAfterSeconds, limitReason: limit.limit_reason || "UNKNOWN_LIMIT" } };
+  }
 
   const prompt = buildEvaluationPrompt(conversation, account, product);
   let attempt: GeminiAttempt | undefined;

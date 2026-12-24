@@ -325,6 +325,9 @@ test("retries only temporary evaluation failures and does not mask credential er
   assert.match(evaluationRoute, /attemptNumber < 3/);
   assert.match(evaluationRoute, /\[500, 502, 503, 504\]\.includes/);
   assert.match(evaluationRoute, /persist_gemini_evaluation/);
+  assert.match(evaluationRoute, /check_gemini_usage_limit_v2/);
+  assert.match(evaluationRoute, /Retry-After/);
+  assert.match(evaluationRoute, /USER_RPM_LIMIT/);
 });
 
 test("exposes tenant-scoped Gemini monitoring by user and simulation", async () => {
