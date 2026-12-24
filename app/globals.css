@@ -306,6 +306,57 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   *,*:before,*:after{scroll-behavior:auto!important;animation-delay:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+/* Responsive workspace contract: no fixed desktop columns below tablet width. */
+@media(max-width:900px){
+  .local-shell,.local-content,.local-page,.local-title,.local-title>div,.real-metrics,.settings-cards,.training-grid,.local-lead-grid,.lead-browser-filters,.evaluation-grid{min-width:0;max-width:100%;width:100%}
+  .local-page{overflow:hidden}
+  .lead-browser-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lead-browser-filters select:last-child{grid-column:1/-1}
+  .local-lead-grid{max-height:none}
+  .opportunity-table{max-height:none;overflow:visible}
+  .opportunity-head{display:none}
+  .opportunity-table>button{min-width:0;width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:16px}
+  .opportunity-table>button>*{min-width:0;overflow-wrap:anywhere}
+  .opportunity-table>button>span:last-child{grid-column:1/-1}
+  .opportunity-table>button>b{overflow-wrap:anywhere}
+  .settings-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .evaluation-grid{grid-template-columns:1fr}
+  .evaluation-card>header{gap:12px}
+  .evaluation-card>header>strong{font-size:36px}
+}
+
+@media(max-width:680px){
+  .local-nav{overflow:hidden}
+  .local-nav nav{width:100%;padding-bottom:2px;overflow-x:auto;overscroll-behavior-x:contain}
+  .local-content>header{padding:0 12px;overflow:hidden;white-space:nowrap}
+  .local-page{padding:12px 10px calc(20px + env(safe-area-inset-bottom))}
+  .local-title{min-height:0;padding:22px 18px;border-radius:20px}
+  .local-title>div{padding-right:0}
+  .local-title h1{font-size:clamp(30px,9vw,38px);overflow-wrap:anywhere}
+  .local-title>div>p:last-child{font-size:13px;overflow-wrap:anywhere}
+  .lead-browser-filters{grid-template-columns:1fr}
+  .lead-browser-filters select:last-child{grid-column:auto}
+  .lead-browser-filters input,.lead-browser-filters select{width:100%;min-width:0}
+  .local-lead-grid>button{width:100%;min-width:0}
+  .opportunity-table>button{grid-template-columns:1fr;gap:8px}
+  .opportunity-table>button>span:last-child{grid-column:auto}
+  .settings-cards{grid-template-columns:1fr}
+  .settings-cards article,.gemini-usage-panel{width:100%;min-width:0}
+  .evaluation-card{width:100%;padding:18px}
+  .evaluation-card>header{align-items:flex-start}
+  .evaluation-card>header h2{font-size:21px;overflow-wrap:anywhere}
+  .evaluation-card>header>strong{font-size:31px;flex:0 0 auto}
+  .evaluation-criteria,.evaluation-feedback{grid-template-columns:1fr}
+  .local-lead-sheet{width:calc(100% - 16px);max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);border-radius:20px}
+  .local-lead-sheet>header{gap:10px;padding:16px}
+  .local-lead-sheet>header h2{font-size:22px;overflow-wrap:anywhere}
+  .local-lead-sheet>header span{display:block;overflow-wrap:anywhere}
+  .lead-sheet-body{grid-template-columns:1fr!important;padding:10px}
+  .lead-sheet-body>main,.lead-sheet-body>aside{padding:14px;min-width:0}
+  .local-lead-sheet>footer{padding:0 10px calc(10px + env(safe-area-inset-bottom));flex-wrap:wrap}
+  .local-lead-sheet>footer button{flex:1;min-height:44px}
+}
+
 /* Realistic product preview on the authentication screen. */
 .login-onboarding:before,.login-onboarding:after{display:none}
 .login-onboarding{grid-template-columns:minmax(380px,570px) minmax(420px,610px);gap:clamp(28px,5vw,80px);align-content:center;justify-content:center}

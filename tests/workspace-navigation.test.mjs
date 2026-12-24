@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
 import {
   clearLastWorkspaceLocation,
@@ -45,4 +47,12 @@ test("stores navigation per user and clears it on logout", () => {
   assert.equal(readLastWorkspaceLocation(storage, "seller-2"), null);
   clearLastWorkspaceLocation(storage, "seller-1");
   assert.equal(readLastWorkspaceLocation(storage, "seller-1"), null);
+});
+
+test("keeps workspace surfaces fluid on tablet and mobile widths", async () => {
+  const css = await readFile(resolve("app/globals.css"), "utf8");
+  assert.match(css, /@media\(max-width:900px\)[\s\S]*\.lead-browser-filters\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+  assert.match(css, /\.opportunity-table>button\{min-width:0;width:100%;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(css, /@media\(max-width:680px\)[\s\S]*\.lead-browser-filters\{grid-template-columns:1fr\}/);
+  assert.match(css, /\.opportunity-table>button>span:last-child\{grid-column:auto\}/);
 });
