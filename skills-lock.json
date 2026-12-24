@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "adversarial-roleplay": {
+      "commit": "43a05662e1c4f84ad13d51d862ae1c03ac03d50d",
+      "computedHash": "7142cd20f5b8c7192d1a8449a1becf29490fd1a9bc8e7864b0d8c4603fd4fe7b",
+      "skillPath": "skills/adversarial-roleplay/SKILL.md",
+      "source": "gnurio/nurijanian-skills",
+      "sourceType": "github"
+    },
+    "character-sim": {
+      "commit": "5ec9daf3950a987424a879ab5fef583b013afa8a",
+      "computedHash": "582e3c173c7bef4af158c81d3d3330fa20d0a99c703003971ff8067228c1e3d6",
+      "skillPath": "skills/character-sim/SKILL.md",
+      "source": "badgids/Story-Film-Skills",
+      "sourceType": "github"
+    },
+    "rpg-persona": {
+      "commit": "9692185996516564f4f057bec83c209aa9cf226a",
+      "computedHash": "e8ae2c364f0fd9ec531e26fb889a7d5596f7285e3d7f436f30a17671ecc2eff1",
+      "skillPath": "skills/rpg-persona/SKILL.md",
+      "source": "alamops/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

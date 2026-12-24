@@ -30,6 +30,7 @@ export function LocalConversations({ data, selectedConversationId, scrollStorage
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [draftBatchIds, setDraftBatchIds] = useState<Record<string, string>>({});
   const [locallyConfirmed, setLocallyConfirmed] = useState<Record<string, boolean>>({});
+  const [mobileListOpen, setMobileListOpen] = useState(false);
   const confirmLocks = useRef(new Set<string>());
   const input = useRef<HTMLTextAreaElement>(null);
   const historyRef = useRef<HTMLDivElement>(null);
@@ -119,14 +120,15 @@ export function LocalConversations({ data, selectedConversationId, scrollStorage
   };
 
   const selectConversation = (conversationId: string) => {
+    setMobileListOpen(false);
     onSelect(conversationId);
     void onRead(conversationId);
   };
 
   return (
-    <div className="local-conversations">
+    <div className={`local-conversations ${mobileListOpen ? "mobile-list" : "mobile-detail"}`}>
       <aside>
-        <h2>Conversas</h2>
+        <div className="conversation-list-heading"><h2>Conversas</h2><span>{valid.length}</span></div>
         {valid.map((item) => {
           const company = data.accounts.find((accountItem) => accountItem.id === item.accountId);
           const rowClass = [item.id === conversation.id ? "active" : "", item.unread > 0 ? "unread" : ""].filter(Boolean).join(" ");
@@ -140,6 +142,7 @@ export function LocalConversations({ data, selectedConversationId, scrollStorage
         })}
       </aside>
       <section>
+        <button className="mobile-back" type="button" onClick={() => setMobileListOpen(true)} aria-label="Voltar para a lista de conversas">← <span>Conversas</span></button>
         <header><div><b>{contact.name}</b><span>{account.name} · {contact.jobTitle}</span><strong>Servico relacionado: {product?.name || "Nao informado"}</strong></div></header>
         <div ref={historyRef} className="local-chat-history" onScroll={(event) => {
           if (!conversationId || restoringScrollRef.current) return;

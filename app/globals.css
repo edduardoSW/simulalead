@@ -347,6 +347,33 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .evaluation-card>button{display:flex;align-items:center;justify-content:space-between;width:100%;border:1px solid var(--ink);border-radius:999px;background:#fff;padding:11px 15px;color:var(--ink);font-size:11px;font-weight:800;cursor:pointer}
 .evaluation-card>button:hover{background:var(--ink);color:#fff}
 
+/* Mobile conversations use explicit list/detail screens instead of shrinking desktop columns. */
+.conversation-list-heading{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px}.conversation-list-heading h2{margin:0;font-size:13px}.conversation-list-heading span{display:grid;place-items:center;min-width:24px;height:24px;border-radius:50%;background:var(--lime);color:var(--ink);font-size:10px;font-weight:800}.mobile-back{display:none}
+@media(max-width:680px){
+  html,body{min-height:100%;overflow-x:hidden}
+  .local-content{min-height:calc(100dvh - 61px)}
+  .local-page{padding:12px 10px calc(18px + env(safe-area-inset-bottom))}
+  .local-conversations{position:relative;display:block;width:100%;height:calc(100dvh - 85px);min-height:0;border:0;border-radius:18px;box-shadow:none}
+  .local-conversations>aside:first-child{height:100%;padding:14px 10px;overflow-y:auto}
+  .local-conversations>section{height:100%;min-height:0!important}
+  .local-conversations.mobile-list>section,.local-conversations.mobile-list>.conversation-lead-summary{display:none}
+  .local-conversations.mobile-detail>aside:first-child,.local-conversations.mobile-detail>.conversation-lead-summary{display:none}
+  .local-conversations>section>header{height:68px;min-height:68px;padding:10px 14px 10px 12px;gap:9px}
+  .local-conversations>section>header div{min-width:0;overflow:hidden}
+  .local-conversations>section>header b,.local-conversations>section>header span,.local-conversations>section>header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .local-conversations>section>header b{font-size:14px}.local-conversations>section>header span{font-size:11px}.local-conversations>section>header strong{font-size:10px}
+  .mobile-back{display:flex;align-items:center;gap:4px;flex:0 0 auto;border:0;background:transparent;color:var(--ink);padding:8px 4px;font-size:18px;line-height:1;cursor:pointer}
+  .mobile-back span{font-size:11px;font-weight:750}
+  .local-chat-history{padding:16px 12px;overscroll-behavior:contain}
+  .local-message{max-width:88%;margin-bottom:14px}.local-message p{margin:5px 0 0;padding:11px 13px;font-size:14px;line-height:1.42}.local-message small{font-size:10px}
+  .local-chat-compose{position:relative;align-items:flex-end;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 18px rgba(25,31,25,.06)}
+  .local-chat-compose textarea{min-height:44px;max-height:120px;padding:11px 12px;font-size:16px;line-height:1.35;resize:none}
+  .local-chat-compose .primary{min-height:44px;padding:10px 13px;font-size:12px}
+  .simulation-finish,.simulation-ended{margin:0;padding:12px;gap:10px;font-size:11px}.simulation-finish button,.simulation-ended button{min-height:42px;font-size:11px}
+  .message-batch-confirm{padding:10px;gap:7px}.message-batch-confirm b{font-size:11px}.message-batch-confirm span{font-size:10px}.message-batch-confirm button{min-height:40px;font-size:11px}
+  .recoverable-error{display:flex;align-items:center;gap:8px;padding:10px;font-size:11px}.recoverable-error span{flex:1}.recoverable-error button{min-height:38px}
+}
+
 @media(max-width:1050px){
   .login-onboarding{grid-template-columns:minmax(340px,520px) minmax(360px,470px);gap:26px}
   .auth-experience-preview{min-height:590px}

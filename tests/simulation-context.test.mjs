@@ -150,6 +150,24 @@ test("keeps personality, difficulty, and emotional state as separate determinist
   assert.match(tense.trigger, /press|ouvido|genérica/i);
 });
 
+test("covers thirty deterministic behavioral scenarios without collapsing personality or emotion", () => {
+  const profiles = Array.from({ length: 30 }, (_, index) => {
+    const lead = { ...bruno, id: `scenario-${index}`, communicationStyle: index % 3 === 0 ? "cordial" : index % 3 === 1 ? "desconfiado" : "objetivo" };
+    const messages = index % 2 === 0
+      ? [{ from: "seller", text: "Consigo te mostrar um exemplo concreto e entender o impacto antes de falar em proposta." }]
+      : [
+        { from: "seller", text: "É rapidinho, só preciso que você decida agora." },
+        { from: "lead", text: "Já falei que estou sem tempo, isso está me irritando." },
+        { from: "seller", text: "Tem que fechar hoje, é só decidir agora." },
+        { from: "lead", text: "Não gostei desse tom. Para por aqui." },
+      ];
+    return { personality: deriveLeadPersonality(lead), emotion: deriveLeadEmotionalState(lead, messages) };
+  });
+  assert.ok(new Set(profiles.map(({ personality }) => `${personality.primary}/${personality.secondary}`)).size >= 8);
+  assert.ok(profiles.some(({ emotion }) => emotion.irritability > 20 && emotion.frustration > 10));
+  assert.ok(profiles.every(({ emotion }) => Object.values(emotion).every((value) => typeof value === "string" || (value >= 0 && value <= 100))));
+});
+
 test("grounds hostile and natural behavior rules in the production prompt without adding an AI call", () => {
   const prompt = buildOptimizedSimulationInstruction({ ...bruno, id: "lead-natural-1", communicationStyle: "reservado e desconfiado" }, [
     { from: "seller", text: "Como vocês controlam isso hoje?" },
@@ -357,6 +375,23 @@ test("retries only temporary evaluation failures and does not mask credential er
   assert.match(evaluationRoute, /check_gemini_usage_limit_v2/);
   assert.match(evaluationRoute, /Retry-After/);
   assert.match(evaluationRoute, /USER_RPM_LIMIT/);
+});
+
+test("keeps mobile conversations as separate list and detail screens and diagnoses limit infrastructure failures", async () => {
+  const [component, styles, evaluationRoute] = await Promise.all([
+    readFile(new URL("../components/LocalConversations.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/evaluate/route.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(component, /mobileListOpen/);
+  assert.match(component, /mobile-back/);
+  assert.match(styles, /local-conversations\.mobile-list>section/);
+  assert.match(styles, /height:calc\(100dvh - 85px\)/);
+  assert.match(styles, /env\(safe-area-inset-bottom\)/);
+  assert.match(evaluationRoute, /LIMIT_VALIDATION_INFRASTRUCTURE/);
+  assert.match(evaluationRoute, /limit_rpc_missing/);
+  assert.match(evaluationRoute, /limit_rpc_permission_denied/);
+  assert.match(evaluationRoute, /limit_rpc_empty_result/);
 });
 
 test("exposes tenant-scoped Gemini monitoring by user and simulation", async () => {

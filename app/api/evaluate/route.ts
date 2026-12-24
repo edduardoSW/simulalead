@@ -67,6 +67,12 @@ function evaluationDiagnostic(requestId: string, operation: string, model: strin
   console.info("[simulaLEAD] evaluation_diagnostic", { requestId, operation, model, providerStatus: status, durationMs, category });
 }
 
+function safeRpcCode(error: unknown) {
+  if (!error || typeof error !== "object") return "unknown";
+  const code = (error as Record<string, unknown>).code;
+  return typeof code === "string" ? code.slice(0, 32) : "unknown";
+}
+
 function persistenceDiagnostic(requestId: string, model: string, error: unknown, category: string) {
   const value = error && typeof error === "object" ? error as Record<string, unknown> : {};
   const safe = (entry: unknown) => typeof entry === "string" ? entry.slice(0, 500) : entry ?? null;
@@ -141,8 +147,23 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
     requested_daily_request_limit: configuredInteger("GEMINI_EVALUATION_USER_DAILY_REQUEST_LIMIT", 20, 10_000),
     requested_daily_token_limit: configuredInteger("GEMINI_EVALUATION_USER_DAILY_TOKEN_LIMIT", 200_000, 100_000_000),
   });
-  if (limitError) return { status: 503, body: { error: "Não foi possível validar o limite da avaliação." } };
+  if (limitError) {
+    const code = safeRpcCode(limitError);
+    const category = code === "42883" ? "limit_rpc_missing" : code === "42501" ? "limit_rpc_permission_denied" : "limit_rpc_failure";
+    evaluationDiagnostic(requestId, "validate_evaluation_limit", model, 503, Date.now() - startedAt, category);
+    return {
+      status: 503,
+      body: {
+        error: "A validação do limite de avaliação está indisponível. A configuração do Supabase precisa ser corrigida antes de tentar novamente.",
+        limitReason: "LIMIT_VALIDATION_INFRASTRUCTURE",
+      },
+    };
+  }
   const limit = (Array.isArray(limitData) ? limitData[0] : limitData) as UsageLimitRow | null;
+  if (!limit || typeof limit.allowed !== "boolean") {
+    evaluationDiagnostic(requestId, "validate_evaluation_limit", model, 503, Date.now() - startedAt, "limit_rpc_empty_result");
+    return { status: 503, body: { error: "A validação do limite de avaliação não retornou um resultado válido. Verifique a migração do Supabase.", limitReason: "LIMIT_VALIDATION_INFRASTRUCTURE" } };
+  }
   if (limit?.allowed === false) {
     const retryAfterSeconds = Number(limit.retry_after_seconds || 0);
     return { status: 429, body: { error: limitMessage(limit.limit_reason, retryAfterSeconds), retryAfterSeconds, limitReason: limit.limit_reason || "UNKNOWN_LIMIT" } };

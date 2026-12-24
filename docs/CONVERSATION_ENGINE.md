@@ -14,10 +14,11 @@ contribuiu com a separação entre conhecimento do personagem, voz, hábitos,
 contradições e fatos que ainda não são canônicos.
 
 Essas referências são instruções de agentes, não dependências de execução.
-Não foram instaladas como código de produção: o conteúdo externo não é
-necessário para o runtime e a licença/segurança das fontes não foi uniforme.
-As metodologias compatíveis foram incorporadas diretamente ao motor, sob os
-controles de autenticação, tenancy e persistência já existentes.
+Foram instaladas em `.agents/skills/` para auditoria e uso no desenvolvimento,
+com avaliação automática sem alertas e risco baixo reportados pelo instalador.
+O conteúdo externo não entra no runtime: as metodologias compatíveis foram
+incorporadas diretamente ao motor, sob os controles de autenticação, tenancy e
+persistência já existentes.
 
 ## Implementação
 
@@ -45,3 +46,17 @@ Os estados são determinísticos por lead e conversa, mas a diversidade final da
 linguagem ainda depende do modelo configurado. Para calibrar realismo com dados
 reais, o próximo passo seguro é revisar amostras anonimizadas e medir taxa de
 recusa, escalada e conversão sem relaxar as regras de segurança.
+
+## Correções complementares
+
+- A tela de conversas agora tem estados mobile independentes de lista e detalhe,
+  cabeçalho com retorno, histórico rolável e compositor ancorado com suporte a
+  `100dvh` e `safe-area-inset-bottom`.
+- A rota de avaliação diferencia limite atingido de falha da infraestrutura de
+  validação. Erros `42883` (RPC ausente), `42501` (permissão) e retorno vazio
+  ficam registrados com categoria segura, sem expor segredos.
+- O repositório contém a migration
+  `supabase/migrations/202612240001_operation_scoped_gemini_limits.sql`, mas a
+  aplicação em produção não pôde ser confirmada sem acesso ao projeto Supabase.
+  Ela precisa estar aplicada e as grants da função precisam existir antes de
+  considerar a validação de limite resolvida em produção.
