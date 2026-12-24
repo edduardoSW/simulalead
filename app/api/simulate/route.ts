@@ -5,7 +5,6 @@ import {
   isNaturalReply,
   normalizeSimulationMessages,
   parseLeadReply,
-  shouldDeclineEarlyMeeting,
   toOptimizedGeminiContents,
   type SimulationChatMessage,
   type SimulationLeadPayload,
@@ -264,6 +263,9 @@ export async function GET(request: Request) {
     if (!snapshot) return toResponse(technicalResult("Esta simulacao nao existe ou nao pertence ao usuario atual.", 404, false));
     const persisted = await reconcilePersistedResponse(auth, conversationId, batchId, snapshot.batchResponse);
     if (persisted) return Response.json(persisted);
+    if (snapshot.conversationStatus === "completed") {
+      return Response.json({ status: "completed", simulationEnded: true, error: "Esta simulacao ja foi encerrada.", retryable: false, conversationId, batchId }, { status: 409 });
+    }
     const { data, error } = await auth.client
       .from("simulation_generations")
       .select("status,request_id,response_text,error_message,simulation_ended,updated_at")
@@ -312,6 +314,9 @@ export async function POST(request: Request) {
     if (!snapshot) return toResponse(technicalResult("Esta simulacao nao existe ou nao pertence ao usuario atual.", 404, false));
     const persisted = await reconcilePersistedResponse(auth, requestBody.conversationId, requestBody.batchId, snapshot.batchResponse);
     if (persisted) return Response.json(persisted);
+    if (snapshot.conversationStatus === "completed") {
+      return Response.json({ status: "completed", simulationEnded: true, error: "Esta simulacao ja foi encerrada.", retryable: false, conversationId: requestBody.conversationId, batchId: requestBody.batchId }, { status: 409 });
+    }
     const messages = normalizeSimulationMessages(snapshot.messages);
     if (messages.length > 60) {
       return toResponse(technicalResult("Limite de mensagens atingido.", 400, false));
@@ -382,7 +387,7 @@ async function generateAndPersist(
   const conversationId = requestBody.conversationId!;
   const batchId = requestBody.batchId!;
   const requestId = requestBody.requestId!;
-  const requiresProvider = Boolean(getGeminiApiKey()) && !shouldDeclineEarlyMeeting(messages);
+  const requiresProvider = Boolean(getGeminiApiKey());
   const usageLimit = requiresProvider ? await checkUsageLimit(auth, configuredGeminiModel(), requestId) : null;
   const result = usageLimit || await generateSimulationResult(requestBody, lead, messages, diagnostic, async (metric) => {
     try {
@@ -471,16 +476,6 @@ async function generateSimulationResult(
     return technicalResult("A API do Gemini nao esta configurada. Configure GEMINI_API_KEY e tente novamente.", 503, false);
   }
 
-  if (shouldDeclineEarlyMeeting(messages)) {
-    return simulationResult({
-      text: "Antes de marcar, eu preciso entender melhor o motivo do contato. O que exatamente voce quer conversar comigo?",
-      model: "conversation-policy",
-      conversationId: requestBody.conversationId,
-      batchId: requestBody.batchId,
-      requestId: requestBody.requestId,
-    });
-  }
-
   const systemInstruction = buildOptimizedSimulationInstruction(lead, messages);
   const contents = toOptimizedGeminiContents(messages);
   const preferredModel = configuredGeminiModel();
@@ -525,7 +520,7 @@ async function generateSimulationResult(
 
     if (gemini.ok) {
       const rawText = gemini.data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
-      const parsed = parseLeadReply(rawText || "");
+      const parsed = parseLeadReply(rawText || "", messages);
       const text = parsed.text;
       if (text && isNaturalReply(text) && (!finishReason || finishReason === "STOP")) {
         logDiagnostic("Resposta Gemini gerada.", { ...diagnostic, model, attempt, finishReason: finishReason || "STOP" });

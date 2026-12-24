@@ -29,6 +29,7 @@ export function buildGenerationSnapshot(data: LocalData, conversationId: string,
       createdAt: message.createdAt,
     }));
   return {
+    conversationStatus: conversation.status,
     batchResponse: conversation.messages.find((message) => message.sender === "contact" && message.batchId === batchId),
     account,
     contact,

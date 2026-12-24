@@ -183,11 +183,32 @@ export function isNaturalReply(text: string) {
 
 export const simulationEndedMarker = "[SIMULACAO_ENCERRADA]";
 
-export function parseLeadReply(text: string) {
-  const ended = text.includes(simulationEndedMarker);
+export type LeadClosureState = "ongoing" | "threatened" | "paused" | "definitive" | "negotiation_completed";
+
+export function classifyLeadClosure(text: string, messages: SimulationChatMessage[] = []): LeadClosureState {
+  const normalized = normalizeForComparison(text);
+  const sellerContext = normalizeForComparison(messages.filter((message) => message.from === "seller").slice(-3).map((message) => message.text).join(" "));
+  const threat = /\b(vou|vai|vamos)\s+(encerrar|parar|finalizar)|\bse\s+.+\s+(continuar|insistir)\b/.test(normalized);
+  const pause = /\b(agora nao|vamos falar depois|retomo|preciso de tempo|depois a gente|outro momento)\b/.test(normalized);
+  const negotiationCompleted = /\b(fechado|combinado|pode enviar|vamos seguir|vamos avancar|fica combinado)\b/.test(normalized) && !/\b(nao|nunca)\b/.test(normalized);
+  const terminal = /\b(encerrad[ao]|finalizad[ao]|parar por aqui|nao temos o que conversar|nao quero mais conversar|nao me procure|nao me ligue|pode encerrar|sem mais conversa)\b/.test(normalized);
+  const refusal = /\b(nao aceito|nao tenho interesse|nao quero|nao vou|nao faz sentido|chega)\b/.test(normalized);
+  const boundary = /\b(boa tarde|boa noite|tchau|passar bem|fim da conversa)\b/.test(normalized);
+  const hostileContext = /\b(imbecil|idiota|burro|palhaco|lixo|ridiculo|merda|sua estranha)\b/.test(sellerContext);
+  if (terminal || /\bnao me (ligue|procure)\b/.test(normalized) || (refusal && boundary) || (refusal && hostileContext && boundary)) return "definitive";
+  if (pause && !terminal) return "paused";
+  if (threat && !terminal) return "threatened";
+  if (negotiationCompleted) return "negotiation_completed";
+  return "ongoing";
+}
+
+export function parseLeadReply(text: string, messages: SimulationChatMessage[] = []) {
+  const closureState = text.includes(simulationEndedMarker) ? "definitive" : classifyLeadClosure(text, messages);
+  const ended = closureState === "definitive";
   return {
     text: text.replaceAll(simulationEndedMarker, "").replace(/\s+/g, " ").trim(),
     ended,
+    closureState,
   };
 }
 
@@ -488,12 +509,11 @@ REGRAS:
 - Responda apenas ao que a abordagem conquistou. Pergunta ampla recebe resposta parcial; pitch generico recebe cautela; argumento concreto pode gerar abertura gradual.
 - Mantenha objecao pendente ate ser tratada. Pressao prematura reduz confianca e pode encerrar a conversa.
 - Use objecao pertinente; mantenha preocupacao oculta ate investigacao.
-- No primeiro contato, nao pergunte espontaneamente por processo/custo sem valor concreto e justificativa da persona.
 - Nao invente falas, precos, propostas ou compromissos; nao repita perguntas; respeite papel/limite.
-- HUMANO: regras fixas; eixos separados; emocao gradual; voz/ritmo variaveis; giria, corte, abreviacao, contradicao e conflito so quando couber.
+- HUMANO: regras fixas; eixos separados; emocao gradual; voz/ritmo variaveis; giria, corte, abreviacao, contradicao e conflito contextual.
 - Um gatekeeper só encaminha apos abordagem clara, relevante e respeitosa. Nao revele o mapa interno completo.
 - Diante de ofensa, imponha limite em personagem. Se encerrar definitivamente, termine com ${simulationEndedMarker}; caso contrario, nao use o marcador.
-- Fale como brasileiro real: 1 a 3 frases, 10 a 45 palavras; nao seja assistente, nao ofereca ajuda, saudacao ou repeticao; natural, direto e sem meta.
+- Fale como esta pessoa, nao como atendimento ao cliente: 1 ou 2 frases, 6 a 35 palavras; responda a saudacao quando houver, evite frases prontas de SAC e use informalidade proporcional ao registro da persona.
 ${earlyTurnRule}
 DIFICULDADE APLICADA: ${difficultyRule}`;
 }

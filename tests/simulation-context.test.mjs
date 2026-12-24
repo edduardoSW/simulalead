@@ -5,6 +5,7 @@ import {
   buildConversationMemory,
   buildOptimizedSimulationInstruction,
   buildSimulationInstruction,
+  classifyLeadClosure,
   deriveLeadEmotionalState,
   deriveLeadPersonality,
   deriveCommercialState,
@@ -211,6 +212,17 @@ test("turns an explicit in-character closure into persisted simulation state", (
   assert.match(buildSimulationInstruction(bruno, [{ from: "seller", text: "Mensagem ofensiva" }]), /nao trate isso como erro tecnico/i);
 });
 
+test("classifies definitive closure without requiring the internal marker", () => {
+  const context = [
+    { from: "seller", text: "sou da ejuvv, sua estranha" },
+    { from: "lead", text: "Nao aceito esse tipo de ofensa." },
+  ];
+  assert.equal(classifyLeadClosure("Se nao faz questao de respeito, nao temos o que conversar. Boa tarde.", context), "definitive");
+  assert.equal(classifyLeadClosure("Se continuar assim, vou encerrar a conversa.", context), "threatened");
+  assert.equal(classifyLeadClosure("Agora nao consigo decidir. Vamos falar depois.", context), "paused");
+  assert.equal(classifyLeadClosure("Fechado, pode enviar a proposta.", context), "negotiation_completed");
+});
+
 test("reconciles errors only with a response from the same request batch", () => {
   const conversations = [{
     id: "conversation-1",
@@ -238,6 +250,8 @@ test("does not fabricate commercial lead replies on technical failures", async (
 
   assert.doesNotMatch(route, /local-persona-fallback|buildFallbackReply|Entendi, mas ainda ficou um pouco gen[eé]rico/i);
   assert.match(route, /technical:\s*true/);
+  assert.doesNotMatch(route, /conversation-policy|shouldDeclineEarlyMeeting\(messages\)/);
+  assert.match(route, /snapshot\.conversationStatus === "completed"/);
   assert.doesNotMatch(inbox, /result\.text\|\|result\.error\|\|/);
   assert.doesNotMatch(inbox, /Recebi suas mensagens\. Vou analisar/);
   assert.doesNotMatch(trainings, /Pode explicar isso de maneira mais concreta\?|Ainda n[aã]o ficou claro para mim/);
