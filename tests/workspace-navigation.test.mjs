@@ -55,4 +55,6 @@ test("keeps workspace surfaces fluid on tablet and mobile widths", async () => {
   assert.match(css, /\.opportunity-table>button\{min-width:0;width:100%;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
   assert.match(css, /@media\(max-width:680px\)[\s\S]*\.lead-browser-filters\{grid-template-columns:1fr\}/);
   assert.match(css, /\.opportunity-table>button>span:last-child\{grid-column:auto\}/);
+  assert.match(css, /@media\(max-width:480px\)[\s\S]*\.local-chat-compose textarea\{flex:1 1 100%;width:100%/);
+  assert.match(css, /@media\(max-width:360px\)[\s\S]*\.local-conversations>section>header strong\{display:none\}/);
 });

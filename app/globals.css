@@ -357,6 +357,57 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .local-lead-sheet>footer button{flex:1;min-height:44px}
 }
 
+/* Small-phone pass: the 320px layout must remain usable without horizontal page scroll. */
+@media(max-width:480px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  .local-shell,.local-content,.local-page,.local-page>*{min-width:0;max-width:100%}
+  .local-nav{padding:8px 8px 6px}
+  .local-nav nav{gap:4px}
+  .local-nav nav button{min-height:38px;padding:8px 11px 8px 30px;font-size:11px}
+  .local-nav nav button:before{left:9px;font-size:12px}
+  .local-content>header{height:48px;font-size:9px}
+  .local-page{padding:10px 8px calc(16px + env(safe-area-inset-bottom))}
+  .local-title{padding:19px 15px;border-radius:18px}
+  .local-title h1{font-size:clamp(28px,10vw,34px)}
+  .local-title>div>p:last-child{font-size:12px;line-height:1.45}
+  .real-metrics{grid-template-columns:1fr;gap:9px}
+  .real-metrics article{min-height:104px;padding:18px}
+  .real-metrics strong{font-size:32px}
+  .local-lead-grid>button{padding:15px;border-radius:17px}
+  .local-lead-grid>button h2{font-size:18px}
+  .lead-browser-filters input,.lead-browser-filters select{min-height:46px;font-size:16px}
+  .opportunity-table>button{padding:14px;border-radius:0;font-size:12px}
+  .opportunity-table>button small{font-size:11px}
+  .local-conversations{height:calc(100dvh - 66px);border-radius:14px}
+  .local-conversations>section>header{padding:9px 10px;gap:6px}
+  .local-conversations>section>header b{font-size:13px}
+  .local-chat-history{padding:12px 9px}
+  .local-message{max-width:94%}
+  .local-message p{font-size:15px}
+  .local-chat-compose{flex-wrap:wrap;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .local-chat-compose textarea{flex:1 1 100%;width:100%;min-height:46px}
+  .local-chat-compose .primary{flex:1 1 100%;width:100%}
+  .message-batch-confirm{grid-template-columns:1fr!important;padding:10px}
+  .message-batch-confirm button,.recoverable-error button{width:100%;min-height:42px}
+  .simulation-finish,.simulation-ended{margin:0;flex-direction:column;align-items:stretch}
+  .simulation-ended>div{display:grid;grid-template-columns:1fr}
+  .simulation-ended button{width:100%}
+  .evaluation-card{border-radius:18px;padding:15px}
+  .evaluation-summary{font-size:12px;padding:13px}
+  .evaluation-card>header>strong{font-size:28px}
+  .training-modal{max-height:96dvh}
+  .training-modal>main.training-briefing{padding:9px}
+  .training-modal .training-start{width:100%;min-height:48px}
+}
+
+@media(max-width:360px){
+  .local-title h1{font-size:28px}
+  .local-nav nav button{padding-left:27px;padding-right:9px}
+  .local-conversations>section>header strong{display:none}
+  .training-modal>header.training-modal-header{padding:16px}
+  .training-modal .training-heading-copy h2{font-size:22px}
+}
+
 /* Realistic product preview on the authentication screen. */
 .login-onboarding:before,.login-onboarding:after{display:none}
 .login-onboarding{grid-template-columns:minmax(380px,570px) minmax(420px,610px);gap:clamp(28px,5vw,80px);align-content:center;justify-content:center}
