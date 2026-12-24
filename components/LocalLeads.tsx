@@ -10,16 +10,21 @@ export function LocalLeads({ data, onStart }: { data: LocalData; onStart: (id: s
   const [query, setQuery] = useState("");
   const [difficulty, setDifficulty] = useState("Todas");
   const [service, setService] = useState("Todos");
+  const [segment, setSegment] = useState("Todos");
+  const [personality, setPersonality] = useState("Todas");
   const [selected, setSelected] = useState<LocalAccount | null>(null);
+  const segments = useMemo(() => [...new Set(data.accounts.map((account) => account.segment))].sort(), [data.accounts]);
+  const personalities = useMemo(() => [...new Set(data.accounts.map((account) => account.communicationStyle).filter(Boolean))].sort() as string[], [data.accounts]);
   const rows = useMemo(() => data.accounts.map((account) => {
     const opportunity = data.opportunities.find((item) => item.accountId === account.id);
     const product = data.products.find((item) => item.id === opportunity?.primaryProductId);
     return { account, opportunity, product };
-  }).filter(({ account, opportunity, product }) => (difficulty === "Todas" || account.difficulty === difficulty) && (service === "Todos" || product?.name === service) && `${account.name} ${account.segment} ${product?.name} ${account.knownProblem} ${opportunity?.outreachHook || ""}`.toLowerCase().includes(query.toLowerCase())), [data, query, difficulty, service]);
+  }).filter(({ account, opportunity, product }) => (difficulty === "Todas" || account.difficulty === difficulty) && (service === "Todos" || product?.name === service) && (segment === "Todos" || account.segment === segment) && (personality === "Todas" || account.communicationStyle === personality) && `${account.name} ${account.segment} ${account.communicationStyle || ""} ${product?.name} ${account.knownProblem} ${opportunity?.outreachHook || ""}`.toLowerCase().includes(query.toLowerCase())), [data, query, difficulty, service, segment, personality]);
 
   return <>
     <div className="local-title"><div><p className="eyebrow">OPORTUNIDADES DE TI</p><h1>Leads</h1><p>300 empresas fictícias, cada uma vinculada a um serviço e a um processo de decisão.</p></div></div>
     <div className="lead-browser-filters"><input aria-label="Buscar leads" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar empresa, necessidade ou serviço…" /><select aria-label="Filtrar por dificuldade" value={difficulty} onChange={(event) => setDifficulty(event.target.value)}><option>Todas</option><option>Fácil</option><option>Intermediário</option><option>Difícil</option></select><select aria-label="Filtrar por serviço" value={service} onChange={(event) => setService(event.target.value)}><option>Todos</option>{data.products.map((product) => <option key={product.id}>{product.name}</option>)}</select></div>
+    <div className="lead-extra-filters"><select aria-label="Filtrar por segmento" value={segment} onChange={(event) => setSegment(event.target.value)}><option value="Todos">Todos os segmentos</option>{segments.map((item) => <option key={item}>{item}</option>)}</select><select aria-label="Filtrar por personalidade" value={personality} onChange={(event) => setPersonality(event.target.value)}><option value="Todas">Todas as personalidades</option>{personalities.map((item) => <option key={item}>{item}</option>)}</select></div>
     <p className="lead-result-count">{rows.length} leads encontrados</p>
     <div className="local-lead-grid">{rows.map(({ account, opportunity, product }) => <button key={account.id} onClick={() => setSelected(account)} title={`${opportunity?.contactChannel || "Canal a descobrir"}: ${opportunity?.outreachHook || "Investigar o momento atual"}`}><div><span>{account.name.slice(0, 2).toUpperCase()}</span><i>{account.difficulty}</i></div><h2>{account.name}</h2><p>{account.segment} · {account.location}</p><b>Serviço relacionado: {product?.name || "Não informado"}</b><small>{opportunity?.need || account.knownProblem}</small><small className="lead-contact-hint">{opportunity?.contactChannel || "Canal a descobrir"} · {opportunity?.outreachHook || "Investigar o momento atual"}</small><em>Ver ficha completa →</em></button>)}</div>
     {selected && <LeadSheet data={data} account={selected} onClose={() => setSelected(null)} onStart={async () => { await onStart(selected.id); setSelected(null); }} />}

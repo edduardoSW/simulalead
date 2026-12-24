@@ -408,6 +408,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .training-modal .training-heading-copy h2{font-size:22px}
 }
 
+/* Fast-start workspace surfaces. */
+.quick-start-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:0 0 16px;padding:24px 26px;border:1px solid var(--line);border-radius:22px;background:var(--ink);color:#fff}
+.quick-start-hero h2{margin:0 0 6px;font:500 26px var(--heading-font);letter-spacing:-.04em}.quick-start-hero p:last-child{margin:0;color:#c3c9c1;font-size:13px}.quick-start-hero .eyebrow{color:var(--lime)}
+.quick-start-panel{margin-top:16px;padding:20px;border:1px solid var(--line);border-radius:22px;background:#fff}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.panel-heading h2{margin:0;font:500 23px var(--heading-font)}.panel-heading button{border:0;background:transparent;color:var(--purple);font-size:11px;font-weight:800;cursor:pointer}.quick-start-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:15px}.quick-start-grid>button{display:flex;min-width:0;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;background:#fafcf9;padding:12px;text-align:left;cursor:pointer}.quick-start-grid>button>span{display:grid;flex:0 0 34px;width:34px;height:34px;place-items:center;border-radius:10px;background:var(--ink);color:var(--lime);font-size:10px;font-weight:800}.quick-start-grid>button>div{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}.quick-start-grid b,.quick-start-grid small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quick-start-grid b{font-size:11px}.quick-start-grid small{color:var(--muted);font-size:9px}.quick-start-grid strong{flex:0 0 auto;color:var(--purple);font-size:9px}.lead-extra-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}.lead-extra-filters select{min-height:46px;border:1px solid var(--line);border-radius:15px;background:#fff;padding:0 15px;font-size:12px}
+@media(max-width:680px){.quick-start-hero{align-items:stretch;flex-direction:column;padding:20px}.quick-start-hero .primary{width:100%}.quick-start-grid{grid-template-columns:1fr}.lead-extra-filters{grid-template-columns:1fr}}
+
 /* Realistic product preview on the authentication screen. */
 .login-onboarding:before,.login-onboarding:after{display:none}
 .login-onboarding{grid-template-columns:minmax(380px,570px) minmax(420px,610px);gap:clamp(28px,5vw,80px);align-content:center;justify-content:center}

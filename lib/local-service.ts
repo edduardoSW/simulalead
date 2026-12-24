@@ -3,11 +3,39 @@ import type { LocalRepository } from "./local-repository";
 import { createItTemplateCatalog } from "./it-template-catalog";
 import { leadProfiles } from "./leads";
 
+export function needsSyntheticCatalogRebuild(data: LocalData) {
+ return data.accounts.length === leadProfiles.length && data.opportunities.length === leadProfiles.length && (
+  new Set(data.accounts.map(account=>account.name)).size !== leadProfiles.length ||
+  data.accounts.some(account=>!account.communicationStyle)
+ );
+}
+
+export function rebuildSyntheticCatalog(data: LocalData): LocalData {
+ const templates=createItTemplateCatalog(data.products[0]);
+ const accounts=data.accounts.map((existing,index)=>{
+  const template=templates.accounts[index];
+  const contacts=template.contacts.map((contact,contactIndex)=>({...contact,id:existing.contacts[contactIndex]?.id||contact.id}));
+  return {...template,id:existing.id,contacts};
+ });
+ const products=data.products.length?data.products:templates.products;
+ const opportunities=data.opportunities.map((existing,index)=>{
+  const template=templates.opportunities[index];
+  const productName=leadProfiles[index].solution;
+  const product=products.find(item=>item.name===productName);
+  const currentContact=accounts[index].contacts.find(contact=>contact.visibility==="known")||accounts[index].contacts[0];
+  return {...template,id:existing.id,accountId:accounts[index].id,primaryProductId:product?.id||template.primaryProductId,currentContactId:currentContact.id};
+ });
+ return {...data,products,accounts,opportunities};
+}
+
 export class LocalApplicationService {
  constructor(private repository:LocalRepository){}
  async load(){return migrateLocalData(await this.repository.load())}
  async loadAndUpgradeTemplates(){
   const data=await this.load(),needs=data.products.length>0&&(data.accounts.length===30||data.accounts.length===300)&&data.opportunities.length===0;
+  if(needsSyntheticCatalogRebuild(data)){
+   const rebuilt=rebuildSyntheticCatalog(data);await this.repository.save(rebuilt);return rebuilt;
+  }
   if(needs){const t=createItTemplateCatalog(data.products[0]),upgraded={...data,products:t.products,accounts:t.accounts,opportunities:t.opportunities,scenarios:t.scenarios,conversations:[]};await this.repository.save(upgraded);return upgraded}
   if(data.scenarios.length===5&&data.scenarios.some(s=>!s.trainingLead)){const templates=createItTemplateCatalog(data.products[0]);const upgraded={...data,scenarios:templates.scenarios};await this.repository.save(upgraded);return upgraded}
   const needsLeadContactMetadata = data.accounts.length === leadProfiles.length && data.opportunities.length === leadProfiles.length && data.opportunities.some((opportunity) => !opportunity.outreachHook);
