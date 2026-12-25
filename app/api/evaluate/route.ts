@@ -11,6 +11,7 @@ export const maxDuration = 60;
 
 type EvaluationRequest = { conversationId?: string; requestId?: string };
 type UsageLimitRow = { allowed?: boolean; limit_reason?: string | null; retry_after_seconds?: number; requests_last_minute?: number; requests_today?: number; tokens_today?: number };
+type EvaluationClaimRow = { status?: "claimed" | "in_progress" | "recovery_pending" | "completed"; evaluation?: LocalEvaluation | null };
 type EvaluationResult = { status: number; body: { evaluation?: LocalEvaluation; error?: string; retryAfterSeconds?: number; limitReason?: string } };
 
 const evaluationsInFlight = new Map<string, Promise<EvaluationResult>>();
@@ -37,6 +38,11 @@ function limitMessage(reason: string | null | undefined, retryAfterSeconds: numb
   if (reason === "USER_DAILY_TOKEN_LIMIT") return `Limite interno diário de tokens de avaliações atingido.${wait}`;
   if (reason === "PROJECT_DAILY_QUOTA") return `Cota diária do provedor Gemini atingida.${wait}`;
   return `Limite de avaliações atingido.${wait}`;
+}
+
+function secondsOrZero(value: unknown) {
+  const seconds = Number(value || 0);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
 }
 
 function quotaReason(attempt: GeminiAttempt) {
@@ -105,7 +111,44 @@ async function recordUsage(userId: string, conversationId: string, requestId: st
       requested_total_tokens: Number(usage?.totalTokenCount || 0),
       requested_duration_ms: attempt.durationMs,
     });
-  } catch { /* Evaluation remains available if monitoring is temporarily unavailable. */ }
+  } catch (error) {
+    persistenceDiagnostic(requestId, model, error, "usage_recording_failed");
+  }
+}
+
+async function persistEvaluation(userId: string, organizationId: string, conversationId: string, requestId: string, model: string, evaluation: LocalEvaluation) {
+  try {
+    const { error: recoveryError } = await createAdminSupabase().rpc("store_gemini_evaluation_recovery", {
+      requested_seller_id: userId,
+      requested_conversation_id: conversationId,
+      requested_request_id: requestId,
+      requested_evaluation: evaluation,
+    });
+    if (recoveryError) {
+      persistenceDiagnostic(requestId, model, recoveryError, "recovery_checkpoint_failed");
+      return { error: "A avaliação foi gerada, mas o ponto de recuperação não pôde ser salvo. Tente novamente." };
+    }
+    const { data, error } = await createAdminSupabase().rpc("persist_gemini_evaluation", {
+      requested_seller_id: userId,
+      requested_organization_id: organizationId,
+      requested_conversation_id: conversationId,
+      requested_evaluation: evaluation,
+    });
+    if (error || !data) {
+      persistenceDiagnostic(requestId, model, error || { message: "persist_gemini_evaluation returned an empty result" }, error ? "rpc_error" : "empty_rpc_result");
+      return { error: "A avaliação foi gerada, mas não pôde ser salva. Ela ficou preparada para recuperação sem nova chamada ao Gemini." };
+    }
+    const { error: completeError } = await createAdminSupabase().rpc("complete_gemini_evaluation", {
+      requested_seller_id: userId,
+      requested_conversation_id: conversationId,
+      requested_request_id: requestId,
+    });
+    if (completeError) persistenceDiagnostic(requestId, model, completeError, "recovery_completion_failed");
+    return { evaluation: data as LocalEvaluation };
+  } catch (error) {
+    persistenceDiagnostic(requestId, model, error, "persistence_exception");
+    return { error: "A avaliação foi gerada, mas não pôde ser salva. Ela ficou preparada para recuperação sem nova chamada ao Gemini." };
+  }
 }
 
 async function evaluate(userId: string, organizationId: string, client: ReturnType<typeof createAuthenticatedSupabase>, conversationId: string, requestId: string): Promise<EvaluationResult> {
@@ -132,6 +175,28 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
   const conversation = data.conversations.find((item) => item.id === conversationId);
   if (!conversation) return { status: 404, body: { error: "Conversa não encontrada." } };
   if (conversation.status !== "completed") return { status: 409, body: { error: "Finalize a simulação antes de solicitar a avaliação." } };
+  let claim: EvaluationClaimRow;
+  try {
+    const { data: claimData, error: claimError } = await createAdminSupabase().rpc("claim_gemini_evaluation", {
+      requested_seller_id: userId,
+      requested_organization_id: organizationId,
+      requested_conversation_id: conversationId,
+      requested_request_id: requestId,
+    });
+    if (claimError) throw claimError;
+    claim = (Array.isArray(claimData) ? claimData[0] : claimData) as EvaluationClaimRow;
+  } catch (error) {
+    persistenceDiagnostic(requestId, "unknown", error, "evaluation_claim_failed");
+    return { status: 503, body: { error: "A coordenação da avaliação está indisponível. Verifique a migração de recuperação no Supabase.", limitReason: "EVALUATION_CLAIM_INFRASTRUCTURE" } };
+  }
+  if (claim?.status === "completed" && claim.evaluation) return { status: 200, body: { evaluation: claim.evaluation } };
+  if (claim?.status === "recovery_pending" && claim.evaluation) {
+    const recovered = await persistEvaluation(userId, organizationId, conversationId, requestId, evaluationModel(), claim.evaluation);
+    return recovered.evaluation
+      ? { status: 200, body: { evaluation: recovered.evaluation } }
+      : { status: 503, body: { error: recovered.error } };
+  }
+  if (claim?.status === "in_progress") return { status: 409, body: { error: "Esta avaliação já está sendo processada em outra sessão. Tente novamente em alguns segundos.", retryAfterSeconds: 5 } };
   const account = data.accounts.find((item) => item.id === conversation.accountId);
   const opportunity = data.opportunities.find((item) => item.id === conversation.opportunityId);
   const product = data.products.find((item) => item.id === opportunity?.primaryProductId);
@@ -148,6 +213,7 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
     requested_daily_token_limit: configuredInteger("GEMINI_EVALUATION_USER_DAILY_TOKEN_LIMIT", 200_000, 100_000_000),
   });
   if (limitError) {
+    await createAdminSupabase().rpc("release_gemini_evaluation_claim", { requested_seller_id: userId, requested_conversation_id: conversationId, requested_request_id: requestId });
     const code = safeRpcCode(limitError);
     const category = code === "42883" ? "limit_rpc_missing" : code === "42501" ? "limit_rpc_permission_denied" : "limit_rpc_failure";
     evaluationDiagnostic(requestId, "validate_evaluation_limit", model, 503, Date.now() - startedAt, category);
@@ -161,11 +227,13 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
   }
   const limit = (Array.isArray(limitData) ? limitData[0] : limitData) as UsageLimitRow | null;
   if (!limit || typeof limit.allowed !== "boolean") {
+    await createAdminSupabase().rpc("release_gemini_evaluation_claim", { requested_seller_id: userId, requested_conversation_id: conversationId, requested_request_id: requestId });
     evaluationDiagnostic(requestId, "validate_evaluation_limit", model, 503, Date.now() - startedAt, "limit_rpc_empty_result");
     return { status: 503, body: { error: "A validação do limite de avaliação não retornou um resultado válido. Verifique a migração do Supabase.", limitReason: "LIMIT_VALIDATION_INFRASTRUCTURE" } };
   }
   if (limit?.allowed === false) {
-    const retryAfterSeconds = Number(limit.retry_after_seconds || 0);
+    const retryAfterSeconds = secondsOrZero(limit.retry_after_seconds);
+    await createAdminSupabase().rpc("release_gemini_evaluation_claim", { requested_seller_id: userId, requested_conversation_id: conversationId, requested_request_id: requestId });
     return { status: 429, body: { error: limitMessage(limit.limit_reason, retryAfterSeconds), retryAfterSeconds, limitReason: limit.limit_reason || "UNKNOWN_LIMIT" } };
   }
 
@@ -194,28 +262,10 @@ async function evaluate(userId: string, organizationId: string, client: ReturnTy
   const raw = attempt.data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim() || "";
   try {
     const evaluation = parseEvaluationResponse(raw, conversationId, model);
-    let persistenceResponse: { data: unknown; error: unknown };
-    try {
-      persistenceResponse = await createAdminSupabase().rpc("persist_gemini_evaluation", {
-      requested_seller_id: userId,
-      requested_organization_id: organizationId,
-      requested_conversation_id: conversationId,
-      requested_evaluation: evaluation,
-      });
-    } catch (error) {
-      persistenceDiagnostic(requestId, model, error, "server_or_rpc_exception");
-      return { status: 503, body: { error: "A avaliacao foi gerada, mas nao pode ser salva. A conversa foi preservada; tente novamente." } };
-    }
-    const { data: persisted, error: persistenceError } = persistenceResponse;
-    if (persistenceError) {
-      persistenceDiagnostic(requestId, model, persistenceError, "rpc_error");
-      return { status: 503, body: { error: "A avaliação foi gerada, mas não pôde ser salva. A conversa foi preservada; tente novamente." } };
-    }
-    if (!persisted) {
-      persistenceDiagnostic(requestId, model, { message: "persist_gemini_evaluation returned an empty result" }, "empty_rpc_result");
-      return { status: 503, body: { error: "A avaliacao foi gerada, mas nao pode ser confirmada no historico. Tente novamente." } };
-    }
-    return { status: 200, body: { evaluation: persisted as LocalEvaluation } };
+    const persisted = await persistEvaluation(userId, organizationId, conversationId, requestId, model, evaluation);
+    return persisted.evaluation
+      ? { status: 200, body: { evaluation: persisted.evaluation } }
+      : { status: 503, body: { error: persisted.error } };
   } catch {
     return { status: 502, body: { error: "A avaliação retornou em formato inválido. Tente novamente." } };
   }

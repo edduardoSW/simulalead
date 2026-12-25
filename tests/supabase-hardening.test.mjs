@@ -114,6 +114,24 @@ test("keeps evaluation usage limits scoped by operation kind", async () => {
   assert.match(route, /limitReason/);
 });
 
+test("makes evaluation generation recoverable and idempotent across instances", async () => {
+  const [migration, route] = await Promise.all([
+    readFile(new URL("supabase/migrations/202612250001_durable_evaluation_recovery.sql", root), "utf8"),
+    readFile(new URL("app/api/evaluate/route.ts", root), "utf8"),
+  ]);
+  assert.match(migration, /primary key \(seller_id, conversation_id\)/);
+  assert.match(migration, /recovery_pending/);
+  assert.match(migration, /claim_gemini_evaluation/);
+  assert.match(migration, /release_gemini_evaluation_claim/);
+  assert.match(migration, /store_gemini_evaluation_recovery/);
+  assert.match(migration, /complete_gemini_evaluation/);
+  assert.match(route, /claim_gemini_evaluation/);
+  assert.match(route, /persistEvaluation/);
+  assert.match(route, /store_gemini_evaluation_recovery/);
+  assert.match(route, /claim\?\.status === "completed"/);
+  assert.match(route, /claim\?\.status === "in_progress"/);
+});
+
 test("creates team members only through an authenticated server route with rollback", async () => {
   const [route, serverClient, component] = await Promise.all([
     readFile(new URL("app/api/team-members/route.ts", root), "utf8"),
